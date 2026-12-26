@@ -1,9 +1,9 @@
 import * as T from './three.js';
-import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.js?v=02';
+import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.js?v=03';
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
 import {player,relay} from './gameplay.js?v=02';
-import {society} from './field.js';
+import {society} from './field.js?v=03';
 import {controls} from './controls.js';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
 
@@ -99,7 +99,7 @@ function scan(){
 function boost(){if(!culture.open&&mode===0){if(robot.boost())tone(220);else if(!robot.hot)toast('부스터 충전 중')}}
 $('scan').onclick=scan;$('boost').onclick=boost;
 function tap(x,y){
- if(culture.open||culture.pick(x,y,cam,W,H,z))return;
+ if(culture.pick(x,y,cam,W,H,z)||culture.open)return;
  if(mode===0&&target&&target.style.display!=='none'){
   const r=target.getBoundingClientRect();
   if(Math.hypot(x-r.x-r.width*.5,y-r.y-r.height*.5)<44)autoTravel=true;

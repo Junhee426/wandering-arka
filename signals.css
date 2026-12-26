@@ -89,3 +89,122 @@ body.studying #game{cursor:default}
 #instructions strong{display:block;color:var(--mint);margin-bottom:3px}
 #lab #backToLab{width:100%;margin-bottom:3px}
 @media(max-height:480px){#instructions p{line-height:1.4;margin:6px 0;font-size:13px}#instructions strong{display:inline;margin-right:6px}}
+
+/* First trade route · an opaque reading surface, thumb controls and a stable camera. */
+#lab{width:clamp(346px,42vw,412px);padding:12px 16px 15px;background:linear-gradient(150deg,#122d40fa,#0b1a2dfc 40%,#0a1427fc);box-shadow:0 12px 36px #03112666;border:1px solid #b7ddff66;letter-spacing:-.025em}
+#lab header{gap:5px}
+#lab #channels{display:flex;align-items:center;gap:12px;margin-right:auto}
+#lab #channels button{position:relative;background:none;padding:0;border:0;border-radius:0;font-size:15px;font-weight:700;color:#a3b7cf;min-height:39px}
+#lab #channels button[aria-pressed=true]{color:#ecffff}
+#lab #channels button[aria-pressed=true]:after{position:absolute;content:"";height:3px;bottom:0;border-radius:3px;left:0;right:0;background:var(--mint)}
+#lab header :is(#freeze,#signalHelp,#labClose,#pace){flex:none;min-height:36px;width:36px;padding:0;line-height:1;border-radius:14px;font-size:15px}
+#lab header #pace{width:44px;border-radius:14px}
+#lab #freeze[aria-pressed=true]{background:var(--mint);color:#102636}
+.pauseSign{display:block;height:12px;width:9px;border-inline:3px solid currentColor}
+.playSign{height:0;width:0;border-block:7px solid transparent;border-left:11px solid currentColor;transform:translateX(2px)}
+#lab .switcher{margin:12px 0;padding:3px}
+#lab .switcher button{color:#c4cfe0}
+#lab .switcher button.selected{color:#fff}
+#lab .switcher .selected b{color:#7fffe7}
+#development,#marketActions,#roster,#chatHead,#archiveHead,.skillInfo,.memoHead{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#development strong{font-size:16px;color:#fcf6eb}
+#nextStage{color:#d4e2ef;font-size:14px}
+#advance{border-radius:5px;overflow:hidden;background:#2f4057;height:5px;margin:7px 0 5px}
+#fill{display:block;height:100%;width:0%;background:linear-gradient(90deg,#23b7c8,#74f7ce);border-radius:5px;transition:width .33s}
+#chatHead{font-size:14px;color:#c1d4e7}
+#day{font-weight:700;color:#94ffe8}
+#production{margin-right:auto}
+#lab #history{min-height:36px;font-weight:650;gap:4px;border:none;background:transparent;color:#b4e7ff;padding-right:2px}
+#history b{font-size:20px}
+#talk,#entries .dialogue{background:#182e46;border:1px solid #2c4761;border-radius:15px;padding:9px 11px;display:grid;gap:8px}
+.utterance{display:flex;align-items:flex-start;gap:8px;line-height:1.48;font-size:15px;text-align:left;word-break:keep-all;color:#f8fcff}
+.speaker{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-size:14px;line-height:23px;font-weight:750;min-width:54px;color:var(--ink)}
+.botFace{display:inline-flex;align-items:center;justify-content:center;gap:3px;width:21px;height:17px;border:2px solid var(--ink);border-radius:6px;background:#071727;position:relative;margin-top:1px}
+.botFace:before,.botFace:after{content:"";width:3px;height:6px;background:var(--ink);border-radius:3px}
+#roster{margin:12px 0}
+#lab #roster button{min-width:0;flex:1;flex-direction:column;background:#172940;color:#fff;padding:9px 2px 8px;font-size:14px;gap:6px;border:1px solid #ffffff24;border-radius:13px}
+#roster small{display:block;width:100%;font-size:13px;font-weight:600;color:#d8e5f3}
+#roster small.spec{color:#ffe3a3}
+#roster .speaker{min-width:0;font-size:15px;line-height:18px}
+.balance{display:flex;width:81%;height:4px;background:#69cfff;overflow:hidden;border-radius:3px}
+.balance i{background:#ffae62}
+.balance.empty{background:#526073}
+#marketActions{gap:9px}
+#marketActions button{flex:1;font-size:14px;min-height:43px;border-radius:13px;color:#cbdaec}
+#marketActions button[aria-pressed=true]{color:#83ffe0;background:#13423f;border-color:#49daa577}
+#marketActions button:before{content:"";height:8px;width:8px;background:#9cacc2;border-radius:50%;margin-right:2px}
+#marketActions button[aria-pressed=true]:before{background:#69ffdd;box-shadow:0 0 9px #69ffdd66}
+#archiveHead{margin:9px 0}
+#archiveHead strong{font-size:17px}
+#archiveHead button{font-size:14px;padding:0 14px;min-height:39px;color:var(--mint)}
+#entries{max-height:min(43vh,388px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+#entries article{margin:0 0 14px}
+#entries .memoHead{color:#9ff9e7;font-size:14px;margin-bottom:6px}
+#entries p{font-size:14px;color:#dce9f9;line-height:1.6;word-break:keep-all;margin:6px 0}
+#entries .milestone{color:#ffdc97;font-weight:650}
+#entries .speaker{font-size:14px}
+#entries .skillInfo{background:#173047;font-size:15px;margin:7px 0;padding:11px 12px;border-radius:12px}
+#lab.guide #signalHelp{background:var(--mint);color:#0a1d29}
+#lab.guide #freeze,#lab.guide #pace{visibility:hidden}
+#lab #instructions{padding-bottom:4px}
+#signalHelpText p,#lifeHelp p,#lab #explain{font-size:15px;line-height:1.5;color:#e1effb}
+#lab #who,#lab .stats,#lab #question{font-size:15px;line-height:1.45}
+#lab #lexicon div{font-size:14px}
+#lab #actions button,#lab #choices button{min-height:42px;font-size:14px}
+#lab #question small{font-size:13px}
+#lab .exchange #report{font-size:16px}
+#lab .exchange #phaseLabel{font-size:14px}
+.signalTag.job{font-size:13px;background:#091a32ef;padding:5px 9px;border-color:#e6f5ff9e}
+.signalTag.job .botFace{width:16px;height:13px;border-width:1px}
+.signalTag.job .botFace:before,.signalTag.job .botFace:after{width:2px;height:5px}
+.signalTag.job .speaker{min-width:0;font-size:12px;line-height:1.05}
+.signalTag.job b{color:#fff3be;font-size:12px}
+@media(orientation:portrait){
+ #lab{width:min(424px,calc(100% - var(--l) - var(--r)));max-height:59%}
+}
+@media(max-width:380px),(orientation:landscape) and (max-width:830px){
+ #lab{padding-inline:11px}
+ #lab #channels{gap:9px}
+ #lab #channels button{font-size:14px}
+ #lab header{gap:4px}
+ #lab header :is(#freeze,#signalHelp,#labClose){width:32px}
+ #lab header #pace{width:38px}
+ #lab .stats{font-size:13px}
+ #lab #roster small{font-size:12px}
+}
+@media(max-height:480px),(orientation:portrait) and (max-height:780px){
+ #lab{padding-block:6px 9px}
+ #lab .switcher{margin:5px 0 8px;padding:2px}
+ #lab .switcher button{min-height:31px}
+ #lab #channels button{min-height:35px}
+ #lab #history{min-height:31px}
+ #talk{padding:6px 9px;gap:4px}
+ #roster{margin:7px 0;gap:6px}
+ #lab #roster button{padding:6px 2px;gap:4px}
+ #roster .speaker{font-size:14px}
+ #lab #marketActions button,#lab #actions button,#lab #choices button{min-height:37px}
+ #advance{margin:5px 0 1px;height:4px}
+ #entries{max-height:calc(100dvh - var(--top) - var(--bot) - 129px)}
+ #lab #explain,#lab .stats,#lab #who{font-size:14px}
+ #signalHelpText p,#lifeHelp p{font-size:14px}
+}
+@media(orientation:landscape) and (max-width:710px){
+ #lab{width:318px}#lab #channels button{font-size:14px}
+}
+@media(max-width:346px){
+ #lab #channels{gap:6px}#lab #channels button{font-size:13px}
+ #lab header :is(#freeze,#signalHelp,#labClose){width:29px}
+ #lab header #pace{width:34px}
+}
+@media(max-height:360px){
+ #lab{padding-block:4px 5px}
+ #lab .switcher{margin:2px 0 4px}
+ #lab #roster button{padding:4px 2px}
+ #roster{margin:5px 0}
+ #talk .utterance{font-size:14px}
+ #lab #marketActions button{min-height:34px}
+}
+.systemNote{font-size:15px;color:#b6fff0;line-height:1.52;word-break:keep-all;min-height:44px}
+#talk{min-height:65px}
+#lab #history:active{color:var(--mint)}
+@media(max-height:480px),(orientation:portrait) and (max-height:780px){#talk{min-height:61px}}

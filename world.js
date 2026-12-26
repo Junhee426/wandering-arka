@@ -218,7 +218,7 @@ function details(group,obstacles){
   if(abs(x)<11&&z>17&&z<30)continue;
   if(noise(x*.08,z*.08)>.15||rand()<.15)tree(x,z,.49+rand()*.78,rand()<.3?1:0)
  }
- tree(-6.8,30,.8,1);tree(9,32,1.25,1);tree(-9,26,1.5,0);
+ tree(-6.8,30,.8,1);tree(12.8,32,1.18,1);tree(-9,26,1.5,0);
  for(let i=0;i<7700;i++){
    let x=rand()*372-186,z=rand()*356-178;if(hypot(x,z)<68)continue;
    if(x>61&&abs(z)<80)continue;
