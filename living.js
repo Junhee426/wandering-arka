@@ -1,5 +1,5 @@
-import {expedition} from './voyage.js';
-import {observatory} from './voyage-view.js';
+import {expedition} from './voyage.js?v=090';
+import {observatory} from './voyage-view.js?v=090';
 import {league,extraPower,knows,townName} from './league.js?v=070';
 import {institute,researchPower,samples} from './research.js';
 import {discoveryArt} from './discovery-art.js';
@@ -42,12 +42,12 @@ function tag(cls,html){
 }
 
 export function society(scene,obstacles,reset,record){
- const saveKey='wandering.world.arka.living.80';
+ const saveKey='wandering.world.arka.living.90';
  let raw,legacy,oldTrade,first;
  try{
    const saved=localStorage.getItem(saveKey);
    first=!saved;legacy=localStorage.getItem(legacyKey);
-   raw=saved??localStorage.getItem('wandering.world.arka.living.70')??localStorage.getItem('wandering.world.arka.living.60')??localStorage.getItem('wandering.world.arka.living.51')??localStorage.getItem('wandering.world.arka.living.5')??localStorage.getItem('wandering.world.arka.living.4')??localStorage.getItem(key)??legacy;
+   raw=saved??localStorage.getItem('wandering.world.arka.living.80')??localStorage.getItem('wandering.world.arka.living.70')??localStorage.getItem('wandering.world.arka.living.60')??localStorage.getItem('wandering.world.arka.living.51')??localStorage.getItem('wandering.world.arka.living.5')??localStorage.getItem('wandering.world.arka.living.4')??localStorage.getItem(key)??legacy;
    oldTrade=localStorage.getItem(economyKey)
  }catch{}
  const s=restore(raw),panel=$('lab'),tabs=[$('lakeTab'),$('pineTab')];
@@ -101,7 +101,7 @@ export function society(scene,obstacles,reset,record){
  const city=frontier(scene,towns,obstacles,bodies,nodes);
  const banner=tag('site',''),apprentice=tag('site','');
  let cityMode=false,spread=0,frameCity=0,detailZoom=0;
- const population=()=>20+s.voyage.sites[0].workers+s.voyage.sites[1].workers+towns[0].children.length+towns[1].children.length+(l.towns[2]?.workers||0)+(l.towns[3]?.workers||0);
+ const population=()=>20+trip.frontier.totals.workers+towns[0].children.length+towns[1].children.length+(l.towns[2]?.workers||0)+(l.towns[3]?.workers||0);
  function census(){const label=population()+'대';if($('liveCount').textContent!==label)$('liveCount').textContent=label}
  census();
  const plant=workshops(scene,shops),deposits=resources(scene,nodes);
@@ -128,7 +128,7 @@ export function society(scene,obstacles,reset,record){
  }
  const points=sites.map(d=>d.pads.map(p=>surface(p,.35)));
 
- const speed=[1,4,10,20];let multiplier=0,town=0,progress=0,blend=0,move=0,decision='',open=false,dirty=true;
+ const speed=[1,4,10,20,40];let multiplier=0,town=0,progress=0,blend=0,move=0,decision='',open=false,dirty=true;
  let levels=s.towns.map(level),targets=s.turns.map(q=>q.target),bonus=output();
  let width=0,height=0,roomX=0,roomY=0,tip='',tipTime=0;
  const view=new T.Quaternion(),xAxis=vec(1,0,0),cameraPos=vec();
@@ -282,11 +282,11 @@ export function society(scene,obstacles,reset,record){
    civilization(fast);
    board.research(samples(s,record)?Math.max(0,availableLab()):0)
  }
- function explore(pace){
+ function explore(pace,frontier=false){
    if(!open)observe(town);
    if(speed.includes(pace))multiplier=speed.indexOf(pace);
    dismiss();spaceMode=true;civilMode=peopleMode=cityMode=townView=follow=history=false;
-   voyage.select(0)
+   voyage.select(frontier===true?4:0)
  }
  $('spaceTab').onclick=explore;
  $('civilTab').onclick=civilization;

@@ -131,9 +131,16 @@ export function craft(index=0){
   root.add(body);return root
 }
 
+// A single uniform is shared by the rail trim, marker lights and the mobile
+// fabricator. Removing vertex colours here also gives the CPU path the tint.
+function enamel(parts,parent,paint){
+  const m=parts.place(parent,paint);
+  m.geometry.deleteAttribute('color')
+}
+
 // Two parallel rails, with braces below the open centre of the dry dock.
-function dock(scene){
-  const beams=new Parts(),lights=new Parts(),base=new T.Group();
+function dock(scene,paint){
+  const beams=new Parts(),trim=new Parts(),lights=new Parts(),base=new T.Group();
   base.userData.immovable=true;scene.add(base);
   for(const s of [-1,1]){
     for(const z of [1.12,3.54]){
@@ -152,14 +159,15 @@ function dock(scene){
     beams.box(navy,0,-2.99,s*3.6,11.5,.22,.67);
     for(let j=0;j<10;j++){
       const x=-5.33+1.18*j;
-      beams.box(j===1||j===8?amber:slate,x,-2.57,s*4,1.078,.453,.235);
+      if(j===1||j===8)trim.box(amber,x,-2.57,s*4,1.078,.453,.235);
+      else beams.box(slate,x,-2.57,s*4,1.078,.453,.235);
       lights.box(j===1||j===8?amber:ice,x,-2.57,s*4.138,.53,.067,.027)
     }
     for(const e of [-1,1]){
       const x=5.67*e,z=s*3.51;
       beams.box(seal,x,-2.34,z,1.074,1.32,1.31);
       beams.box(silver,x,-1.63,z,.902,.151,1.18);
-      beams.box(amber,x,-1.48,z,.33,.156,1.19);
+      trim.box(amber,x,-1.48,z,.33,.156,1.19);
       beams.box(slate,x,-1.23,z,.363,1.09,.44);
       lights.box(amber,x,-.583,z,.265,.287,.274);
       beams.box(silver,x,-2.34,s*2.02,1.056,.829,1.552);
@@ -167,7 +175,7 @@ function dock(scene){
     }
     for(const x of [-2.67,3.09]){
       beams.box(slate,x,-1.742,s*1.18,.75,.58,.55);
-      beams.box(amber,x,-1.38,s*1.18,.57,.142,.47)
+      trim.box(amber,x,-1.38,s*1.18,.57,.142,.47)
     }
   }
   for(const x of [-5.57,-2.71,.08,3.15,5.57]){
@@ -175,12 +183,12 @@ function dock(scene){
     beams.box(slate,x,-2.069,0,.66,.155,6.61);
     beams.box(navy,x,-1.979,0,.29,.04,5.93)
   }
-  beams.place(base);lights.place(base,lit)
+  beams.place(base);lights.place(base,lit);enamel(trim,scene,paint)
 }
 
 // In the vertical plane of each trolley solve the two joints from the target
 // position. The outside elbow leaves the loading bay clear for the next hull.
-function welder(scene,x,s){
+function welder(scene,x,s,paint){
   const bot=new T.Group(),body=new Parts(),fore=new Parts(),tool=new Parts(),glow=new Parts();
   scene.add(bot);
   bot.rotation.y=s===1?0:PI;
@@ -188,15 +196,16 @@ function welder(scene,x,s){
   body.drum(amber,0,-.194,0,.18,.617,.527,'y');
   body.drum(slate,0,0,0,.91,.363);
   body.place(bot);
-  fore.box(amber,0,1.116,0,.526,2.137,.475);
+  const shell=new Parts();
+  shell.box(amber,0,1.116,0,.526,2.137,.475);
   fore.box(slate,0,.877,.226,.366,1.139,.114);
   fore.drum(seal,0,2.14,0,.718,.393);
   for(const d of [-1,1]){
     fore.drum(pearl,d*.371,2.14,0,.119,.289);
-    fore.drum(amber,d*.444,2.14,0,.031,.161);
+    shell.drum(amber,d*.444,2.14,0,.031,.161);
     fore.drum(silver,d*.291,.883,-.198,1.356,.067,.067,'y')
   }
-  const upper=fore.place(bot);
+  const upper=fore.place(bot);enamel(shell,upper,paint);
   tool.box(pearl,0,.74,0,.393,1.36,.333);
   tool.box(amber,0,.481,0,.42,.278,.387);
   tool.drum(seal,0,1.461,0,.541,.28,.224,'y');
@@ -225,36 +234,85 @@ function welder(scene,x,s){
   }
 }
 
-// A camera-facing, shaded planetary limb. The curved atmosphere, water,
-// continents and wisps of cloud are all vertex colours, with no image fetches.
+// Surface shadow, highlands, weather, atmospheric rim and industrial paint.
+// Corresponding to canyon, ice, jungle, amethyst, desert, basalt and Arka.
+const skies=[
+  [0x8c313a,0xee7040,0xffc896,0xff955e,0xff6732],
+  [0x165db0,0x79caff,0xf3ffff,0x90f5ff,0x3bbffb],
+  [0x064858,0x12b56e,0xbdebad,0x6affc0,0x35dc94],
+  [0x381563,0x9057ee,0xffbadd,0xe0a2ff,0xc77afd],
+  [0xbb6228,0xffba49,0xffefb8,0xffdb78,0xffce42],
+  [0x171729,0x522a44,0xff6d15,0xff4629,0xf74651],
+  [0x135391,0x359f98,0xa2e2fa,0x84ecff,amber]
+].map(row=>row.map(code=>new T.Color(code)));
+
+// The backdrop has one set of vertices per dock. It is fixed in the camera
+// frame but repainted when the player selects a new world. Use a dynamic
+// parent so the software renderer never reuses the last world's colours.
 function horizon(scene){
-  const g=new T.RingGeometry(0,1.11,196,72,-PI*.8,PI*1.26),p=g.attributes.position,colors=[];
-  const c=new T.Color(),sea=new T.Color(0x135391),land=new T.Color(0x359f98),
-    cloud=new T.Color(0xa2e2fa),rim=new T.Color(0x84ecff),night=new T.Color(0x060e21);
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y),z=Math.sqrt(Math.max(0,1-r*r));
-    if(r>1)c.copy(night).lerp(rim,Math.exp((1-r)*57));
-    else{
-      const f=sin(15*x+3*sin(8*y))+cos(23*y+4*cos(17*z))+sin(34*z-36*x)+.55*cos(63*y+71*z);
-      const w=sin(30*y+9*sin(5*x)+12*z)+.64*cos(61*z+3*x)+.5*cos(98*x-72*y);
-      c.copy(sea).lerp(land,T.MathUtils.clamp(f,0,1)).lerp(cloud,T.MathUtils.clamp(w-.71,0,.83));
-      c.multiplyScalar(.32+.49*Math.max(0,x+.41*y));
-      c.lerp(rim,Math.pow(r,28)*.82)
+  const g=new T.RingGeometry(0,1.11,150,68,-PI*.8,PI*1.26),p=g.attributes.position;
+  const colors=new T.BufferAttribute(new Float32Array(p.count*3),3);
+  const c=new T.Color(),night=new T.Color(0x060e21);
+  const globe=new T.Mesh(g,lit),backdrop=new T.Group();
+  g.setAttribute('color',colors);
+  globe.userData.immovable=true;backdrop.add(globe);scene.add(backdrop);
+  function recolor(biome){
+    const [sea,land,cloud,rim]=skies[biome],clamp=T.MathUtils.clamp;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y),z=Math.sqrt(Math.max(0,1-r*r));
+      if(r>1)c.copy(night).lerp(rim,Math.exp((1-r)*57));
+      else{
+        const f=sin(15*x+3*sin(8*y))+cos(23*y+4*cos(17*z))+sin(34*z-36*x)+.55*cos(63*y+71*z);
+        const w=sin(30*y+9*sin(5*x)+12*z)+.64*cos(61*z+3*x)+.5*cos(98*x-72*y);
+        let stratum=clamp(f,0,1),vapor=clamp(w-.71,0,.83);
+        if(biome===1)stratum=clamp(1.14-.45*Math.abs(f),0,1);
+        if(biome===4)vapor=clamp(.52*sin(43*y+12*x+5*z)+w*.16,0,.8);
+        if(biome===5)vapor=clamp(1.4-3.7*Math.abs(f),0,1);
+        c.copy(sea).lerp(land,stratum).lerp(cloud,vapor);
+        c.multiplyScalar(.32+.49*Math.max(0,x+.41*y));
+        c.lerp(rim,Math.pow(r,28)*.82)
+      }
+      colors.setXYZ(i,c.r,c.g,c.b)
     }
-    colors.push(c.r,c.g,c.b)
+    colors.needsUpdate=true
   }
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  const globe=new T.Mesh(g,lit);globe.userData.immovable=true;scene.add(globe);
-  return (cam,aspect)=>{
+  function look(cam,aspect){
     const h=64*Math.tan(cam.fov*PI/360);
     globe.position.set(-h*(aspect+.57),h*1.89,-64).applyQuaternion(cam.quaternion).add(cam.position);
     globe.scale.setScalar(1.74*h);globe.quaternion.copy(cam.quaternion)
   }
+  return {look,recolor}
+}
+
+// A segmented inspection gate rides two trolleys. It advances with actual
+// fabrication progress, including on a restored assembly.
+function inspection(scene,paint){
+  const gate=new T.Group(),chassis=new Parts(),sensors=new Parts(),bars=new Parts();
+  for(const s of [-1,1]){
+    chassis.box(seal,0,-2.24,4.84*s,.88,.35,1.57);
+    chassis.box(silver,0,-.74,5.47*s,.37,2.73,.32);
+    bars.box(amber,0,.57,5.47*s,.54,.39,.49);
+    sensors.box(white,0,.57,5.73*s,.35,.12,.04)
+  }
+  const point=a=>v(0,.57+2.58*sin(a),5.47*cos(a));
+  for(let i=0;i<18;i++){
+    const a=point(PI*i/18),b=point(PI*(i+1)/18);
+    chassis.brace(slate,a,b,.088);
+    sensors.brace(ice,a.clone().multiplyScalar(.946),b.clone().multiplyScalar(.946),.032);
+    if(i%3===0)bars.box(amber,a.x,a.y,a.z,.28,.24,.27)
+  }
+  chassis.place(gate);sensors.place(gate,lit);enamel(bars,gate,paint);
+  scene.add(gate);
+  return (active,p)=>{gate.visible=active;gate.position.x=4.51-9.02*p}
 }
 
 export function shipyard(scene){
-  const earth=horizon(scene);dock(scene);
-  const bots=[welder(scene,-3.94,-1),welder(scene,2.35,-1),welder(scene,-2.52,1),welder(scene,4.07,1)];
+  const earth=horizon(scene);
+  const paint=new T.MeshStandardMaterial({roughness:.51,metalness:.14});
+  dock(scene,paint);
+  const scan=inspection(scene,paint);
+  const bots=[welder(scene,-3.94,-1,paint),welder(scene,2.35,-1,paint),
+    welder(scene,-2.52,1,paint),welder(scene,4.07,1,paint)];
   const ship=new T.Group(),ghost=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.55});
   const edge=new T.LineBasicMaterial({color:ice,transparent:true,opacity:.61});
   const ships=[];
@@ -271,9 +329,18 @@ export function shipyard(scene){
       part.add(wire);ship.add(part);return {part,wire,g,hologram}
     })
   }
-  let last=-1;
+  let last=-1,world=-1;
   function update(time,yard){
-    const done=yard.built>=3,index=Math.min(2,yard.built),p=done?1:yard.progress;
+    const local=yard.local===true,biome=local?yard.biome:6;
+    const done=yard.built>=(local?2:3),index=local?yard.design:Math.min(2,yard.built);
+    const p=done?1:yard.progress;
+    if(world!==biome){
+      earth.recolor(biome);
+      paint.color.copy(skies[biome][4]);
+      edge.color.set(local?skies[biome][3]:ice);
+      world=biome
+    }
+    scan(local&&yard.assembling&&!done,p);
     if(last!==index){
       if(last>=0)ships[last].forEach(({part})=>part.visible=false);
       ships[index]??=assemble(index);
@@ -288,13 +355,13 @@ export function shipyard(scene){
       part.geometry=installed?g:hologram;
       wire.visible=!installed
     });
-    bots.forEach(work=>work(time,yard.assembling,done))
+    bots.forEach(work=>work(time,yard.assembling&&!done,done))
   }
   function look(cam,aspect){
     cam.aspect=aspect;cam.fov=32;cam.near=.25;cam.far=150;
     cam.position.set(-.62,.85,.96).setLength(Math.max(13.4,16.35/aspect)/(2*Math.tan(cam.fov*PI/360)));
     cam.lookAt(0,-1.68,0);cam.updateProjectionMatrix();
-    earth(cam,aspect)
+    earth.look(cam,aspect)
   }
   update(0,{built:0,progress:0,assembling:false});
   return {update,look}

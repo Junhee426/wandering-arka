@@ -65,7 +65,7 @@ function balance(s){
       const town=s.league.towns.find(t=>t?.kind===k);
       assert.ok(drawn[k]<=(town?.used[k]??0),'exports must be removed from their producing town')
     }else assert.equal(drawn[k],0);
-    const made=k<4?drawn[k]:sites[k-4].mined;
+    const made=k<4?drawn[k]+(sites[2-k]?.printed||0):sites[k-4].mined;
     const inventory=sum(stock.map((row,i)=>row[k]+used[i][k]));
     assert.equal(made,inventory+yard.parts[k]+transit[k],
       'production must balance inventories, assembly, consumption and cargo at t='+v.last+' for good '+k);
@@ -74,7 +74,7 @@ function balance(s){
   }
   for(const [i,a] of sites.entries()){
     const charged=buildingCosts.slice(0,a.level+Number(!!a.project));
-    assert.equal(used[i+1][4+i],sum(charged.map(row=>row[0])));
+    assert.equal(used[i+1][4+i],sum(charged.map(row=>row[0]))+a.printed*6+a.industry);
     assert.equal(used[i+1][equipment(i)],sum(charged.map(row=>row[1]))+a.upgrades);
     assert.equal(used[i+1][5-i],2*a.upgrades);
     assert.ok(!a.mined||(a.landed&&a.survey===100),'ore extraction requires a finished survey')

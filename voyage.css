@@ -48,3 +48,44 @@
  #cargoStats b{font-size:14px}
  .worldTag small{display:none}
 }
+
+/* Keep the destination and camera mode separate so switching views stays local. */
+#lab #viewSelect button:first-child{flex:1}
+#destinations,#logPages{display:flex;gap:6px;margin-top:8px;align-items:center}
+#lab #destinations button{min-width:34px;min-height:33px;font-size:20px;padding:0 7px;border-radius:11px;color:#deeefe}
+#lab #destinations #latestPlanet{align-self:stretch;font-size:13px;color:#a4f3e4;padding-inline:11px}
+#lab #destinations button:disabled,#lab #logPages button:disabled{opacity:.47}
+#worldSelector{display:flex;position:relative;min-width:0;flex:1;justify-content:center;align-items:center;gap:8px;height:34px;border:1px solid #bde0ff33;border-radius:11px;background:#a1caff0b}
+#worldSelector:after{content:'';border-right:2px solid;border-bottom:2px solid;width:5px;height:5px;transform:translateY(-2px) rotate(45deg);color:#bcd0e5}
+#worldSelector:focus-within{box-shadow:0 0 0 1px var(--accent)}
+#worldList{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0;font-size:16px}
+#focusName{color:var(--accent);font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lab #logPages button{flex:1;font-size:13px;min-height:34px;padding:0}
+#lab #logPages [aria-pressed=true]{background:#83efd6;color:#071426;border-color:transparent}
+#lab #tripRecords button{margin:8px 6px 0 0;font-size:13px;min-height:33px}
+#lab #spaceReport{padding:9px 1px}
+#lab #spaceProgress{margin:7px 0 9px}
+#lab #flightNews{margin-top:9px}
+#lab #flightLog{flex:.8}
+#lab .flightActions button{letter-spacing:-.035em}
+#lab #pace{font-variant-numeric:tabular-nums}
+@media(max-width:360px),(orientation:landscape) and (max-width:810px){
+  #lab #destinations #latestPlanet{font-size:12px;padding:0 7px}
+  #focusName{font-size:13px}
+  #lab #phaseTitle{font-size:15px}
+  #lab #phaseNote{font-size:11px}
+  #lab #destinations{gap:4px}
+}
+@media(max-height:680px){
+  #lab #destinations{margin-top:5px}
+  #lab #spaceReport{padding:6px 0}
+  #lab #flightNews{margin-top:6px}
+  #lab #spaceProgress{margin:5px 0 6px}
+  #lab #cargoStats b{font-size:14px}
+  #lab #destinations button,#worldSelector{min-height:30px;height:30px}
+}
+@media(max-height:620px) and (orientation:portrait){
+  #lab #cargoStats div{flex-direction:row;align-items:baseline;gap:3px}
+  #lab #cargoStats div:has(~:nth-child(4)),#lab #cargoStats div:nth-child(n+4){flex-direction:column;align-items:center;gap:0}
+  #lab #cargoStats:has(>:nth-child(4)) div{flex-direction:column;align-items:center;gap:0}
+}

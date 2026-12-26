@@ -1,3 +1,4 @@
+import {colonies} from './colonies.js';
 // One second of logistics is ten ordinary robot steps. New contracts never
 // advance on wall time. The ship holds the only copy of freight in transit.
 import {goods} from './league.js?v=070';
@@ -36,6 +37,8 @@ function valid(v,l){
  if(!tuple(v.sites,2,(a,i)=>{
    const p=a?.project;
    if(!a||typeof a.landed!=='boolean'||![a.level,a.survey,a.workers,a.mined,a.drill,a.boost,a.upgrades].every(nat)||
+     ![a.printed??0,a.wait??0,a.industry??0].every(nat)||(a.wait??0)>=55||(a.printed??0)>4||
+     (a.industry??0)+6*(a.printed??0)>v.used[i+1][i+4]||
      a.level>4||a.survey>100||a.drill>=100||a.boost>120||a.workers!==(a.landed?1+Number(a.level>=2)+Number(a.level>=3):0)||
      (!a.landed&&a.survey)||(a.survey<100&&(a.mined||a.level||p)))return false;
    return p===null||p&&p.stage===a.level&&p.stage<4&&nat(p.start)&&p.start<=v.last&&v.last<p.start+work[p.stage]
@@ -52,7 +55,7 @@ function valid(v,l){
  return v.routes.every((r,i)=>!r[i]&&r.every((n,j)=>n===v.routes[j][i]))&&
    v.drawn.every((x,k)=>{
      if(k<4&&x>sum(l.towns.map(t=>t?.used[k]||0)))return false;
-     const produced=k<4?x:v.sites[k-4].mined;
+     const produced=k<4?x+([1,2].includes(k)?v.sites[2-k].printed||0:0):v.sites[k-4].mined;
      return produced===y.parts[k]+sum(v.stock.map((a,i)=>a[k]+v.used[i][k]))+
        sum(v.ships.map(h=>h.flight?.kind===k?h.flight.qty:0))
    })
@@ -67,6 +70,8 @@ export function expedition(s){
    if(e.length>64){let j=e.length-1;while(j>0&&e[j].major)j--;e.splice(j||e.length-1,1)}
  };
  function spend(i,k,n){stock[i][k]-=n;used[i][k]+=n}
+ for(const a of sites){a.printed??=0;a.wait??=0;a.industry??=0}
+ const frontier=colonies(s,spend);
  function draw(k,n){
    const town=l.towns.find(t=>t?.kind===k);
    if(!l.enabled||!town?.open||town.stock[k]<n+2)return false;
@@ -128,6 +133,14 @@ export function expedition(s){
    }
    if(a.level>=4)return;
    const [ore,parts]=buildingCosts[a.level];
+   // A stranded refinery can print a substitute when supply is delayed.
+   // Never print a part that's already been reserved by a local project.
+   if(b[kit]<parts){
+     if(b[k]>=ore+6&&++a.wait>=55){
+       spend(j,k,6);a.printed++;b[kit]++;a.wait=0;
+       log(planets[j]+' · 현지 자원으로 '+materials[kit]+' 제작')
+     }
+   }else a.wait=0;
    if(b[k]<ore||b[kit]<parts)return;
    spend(j,k,ore);spend(j,kit,parts);a.project={stage:a.level,start:v.last}
  }
@@ -191,7 +204,7 @@ export function expedition(s){
    v.last=l.last;
    ships.forEach(arrive);
    sites.forEach(develop);
-   yardStep();reactor();ships.forEach(launch)
+   yardStep();reactor();ships.forEach(launch);frontier.step()
  }
  function frame(time){
    const t=time-v.last;
@@ -205,5 +218,5 @@ export function expedition(s){
    });
    return {...v,yard:port,sites:terrain}
  }
- return {step,frame}
+ return {step,frame,frontier}
 }
