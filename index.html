@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080f22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Wandering World · 아르카</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235fefd5'/%3E%3Ccircle cx='20' cy='20' r='12' fill='%23172535'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./design.css">
+</head>
+<body data-mode="0">
+<canvas id="game" aria-label="아르카 3D 게임 화면"></canvas>
+<div id="ui">
+<div id="marks"></div>
+<section id="top">
+<div id="status" class="glass"></div>
+<button class="glass" id="mission"><i></i><span id="goal">호숫가 역으로 이동</span></button>
+</section>
+<div id="tools"><button class="glass circle" id="help" aria-label="조작법과 설정" data-icon="menu"></button><button id="map" aria-label="도시 지도 열기"><canvas width="208" height="208" id="atlas"></canvas><span id="cursor"></span></button></div>
+<div id="toast" class="glass" role="status"></div>
+<div id="joystick" aria-label="로봇 이동"><div id="knob"></div></div>
+<div id="drive">
+<button class="circle" id="scan" aria-label="신호 스캔" data-icon="scan"></button>
+<button class="circle" id="boost" aria-label="부스터" data-icon="boost"></button>
+</div>
+<div id="prompt"></div>
+<nav id="dock" aria-label="시점 선택" class="glass"></nav>
+</div>
+<dialog id="tips">
+<div class="head"><span>WANDERING WORLD</span><button data-icon="close" id="close" aria-label="닫기"></button></div>
+<h1>아르카 탐험 안내</h1>
+<p>두 손가락을 모으면 우주까지 멀어지고, 벌리면 로봇에게 돌아와요. 아래 아이콘으로 시점을 선택할 수도 있어요.</p>
+<ul>
+<li><span data-icon="bot"></span><div><b>로봇</b>왼쪽 조이스틱으로 이동하고 화면을 밀어 둘러보세요. 오른쪽은 스캔과 가속입니다.</div></li>
+<li><span data-icon="city"></span><div><b>도시</b>빈 땅의 ＋ 표시를 눌러 시설을 지으세요.</div></li>
+<li><span data-icon="globe"></span><div><b>행성</b>행성을 돌려 신호를 찾고 조사를 시작하세요.</div></li>
+<li><span data-icon="orbit"></span><div><b>우주</b>탐사선을 보내 얼음 위성의 표본을 수집하세요.</div></li>
+</ul>
+<small>키보드 이동 WASD · 시점 1~4 · 가속 Shift · 스캔 Space</small>
+<div id="options"><button id="home">출발점 복귀</button><button id="sound">효과음 켜기</button><button id="resume">계속하기</button></div>
+</dialog>
+<div id="load"><div class="orb"></div><strong>WANDERING WORLD</strong><span id="loading">아르카에 착륙 중</span></div>
+<script type="module">
+import('./main.js').catch(e=>{ console.error(e); document.getElementById('loading').textContent='3D 화면을 열 수 없어요. Safari에서 새로고침해 주세요.'; });
+</script>
+</body></html>
