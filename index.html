@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080f22">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Wandering World · 아르카 · 신뢰와 개척 v0.5.1</title>
+<title>Wandering World · 아르카 · 교역과 궤도 문명 v0.6.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235fefd5'/%3E%3Ccircle cx='20' cy='20' r='12' fill='%23172535'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./design.css?v=02">
-<link rel="stylesheet" href="./living.css?v=051">
+<link rel="stylesheet" href="./living.css?v=060">
+<link rel="stylesheet" href="./exchange.css">
 </head>
 <body data-mode="0">
 <canvas id="game" aria-label="아르카 3D 게임 화면"></canvas>
@@ -17,7 +18,7 @@
 <section id="top">
 <div id="status" class="glass"></div>
 <button class="glass" id="mission"><i></i><span id="goal">호숫가 역으로 이동</span></button>
-<button id="radio" class="glass" aria-label="도시 성장과 마을 관찰"><span class="spectrum"><i></i><i></i><i></i></span>도시 성장 <small id="liveCount">20대</small><span class="arrow">›</span></button>
+<button id="radio" class="glass" aria-label="문명과 마을 관찰"><span class="spectrum"><i></i><i></i><i></i></span>문명 관찰 <small id="liveCount">20대</small><span class="arrow">›</span></button>
 </section>
 <div id="tools"><button class="glass circle" id="help" aria-label="조작법과 설정" data-icon="menu"></button><button id="map" aria-label="도시 지도 열기"><canvas width="208" height="208" id="atlas"></canvas><span id="cursor"></span></button></div>
 <div id="toast" class="glass" role="status"></div>
@@ -31,8 +32,12 @@
 </div>
 <div id="indicators"></div>
 <section id="lab" aria-label="로봇 관찰실" hidden>
-  <header><h2><span class="spectrum"><i></i><i></i><i></i></span>관찰실 <small>v0.5.1</small></h2><button id="signalHelp" aria-label="로봇 관찰 도움말">?</button><button id="pause" aria-label="시간 정지" aria-pressed="false">Ⅱ</button><button id="pace" aria-label="관찰 배속 변경">1×</button><button id="labClose" aria-label="관찰 마치기" data-icon="close"></button></header>
+  <header><h2><span class="spectrum"><i></i><i></i><i></i></span>관찰실 <small>v0.6.0</small></h2><button id="signalHelp" aria-label="로봇 관찰 도움말">?</button><button id="pause" aria-label="시간 정지" aria-pressed="false">Ⅱ</button><button id="pace" aria-label="관찰 배속 변경">1×</button><button id="labClose" aria-label="관찰 마치기" data-icon="close"></button></header>
   <div id="instructions" hidden>
+    <p><strong>문명 관찰</strong>1×를 두 번 누르면 10배속입니다. 문명에서 마을을 누르면 현지 모습과 산업을 볼 수 있어요. 개척 전인 마을을 누르면 해당 개척단을 따라갑니다.</p>
+    <p><strong>네 곳의 서로 다른 산업</strong>본마을은 납품 실적에 따라 합금과 회로를 생산합니다. 개척 마을은 입지와 수요에 따라 전력셀이나 렌즈를 생산하며 현지에서 일꾼을 최대 세 대까지 제작합니다.</p>
+    <p><strong>화물선과 기술 교류</strong>마을들은 특산품을 2개씩 주고받아요. 운항을 보류해도 이미 출발한 짐은 도착합니다. 연구소가 있으면 같은 상대와 두 번 거래할 때 상대의 기술을 배웁니다. 마을을 누르고 기술을 열면 배운 효과와 다음에 필요한 물자가 보여요.</p>
+    <p><strong>궤도 진출</strong>기술 네 가지와 자재를 모아 하늘항을 가동합니다. 네 마을이 모두 부품을 납품할 때마다 중계기 한 기를 띄웁니다. 여섯 기가 되면 정비를 이어갑니다. 문명 탭의 궤도망에서 확인하세요.</p>
     <p><strong>공동체와 신뢰</strong>두 마을의 탐사 로봇 20대가 서로를 기억합니다. 교신에 실패하면 친밀도는 조금 늘어도 신뢰는 떨어집니다. 배터리가 부족한 이웃이 가까이 있으면 에너지를 10%씩 나눠 줍니다. 도움을 받은 쪽이 더 큰 신뢰를 느낍니다.</p>
     <p><strong>세 대의 개척단</strong>서로 믿는 두 쌍 이상이 교환·교신 성공·에너지 지원을 합쳐 네 번 이상 경험하면 세 대가 모입니다. 직접 조사한 후보지와 본마을 조립 공방, 공용 전지 6개가 필요합니다. 개척 켬을 누르면 새 출발을 보류할 수 있습니다.</p>
     <p><strong>새 마을</strong>각자 전지를 두 개씩 운반합니다. 세 대가 모두 도착하면 함께 짓고 한 대씩 교대로 마을을 관리합니다. 본마을이 에너지 도시가 되고 두 번 이상 교대하면 전지 8개로 발전소를 지어요.</p>
@@ -42,7 +47,7 @@
     <p><strong>④ 성장 일지</strong>이름 양옆의 화살표로 다른 제자를 살펴보세요. 성장 일지에는 건물 완공과 로봇 탄생 순서, 배운 기술과 현재 숙련도가 남습니다.</p>
     <p><strong>두 마을의 첫 거래</strong>이름을 누르면 그 로봇을 따라갑니다. 1×를 두 번 누르면 10배속입니다. 구리를 캐서 전극을, 규석을 캐서 외피를 만듭니다. 마을 작업장에 맡긴 부품은 짝이 맞으면 바로 전지로 조립됩니다.</p>
     <p><strong>교환과 분업</strong>한 부품이 두 개 이상 남은 이웃끼리 한 개씩 교환합니다. 마을을 연결하면 양쪽 모두 마을 간 교신에 성공한 회차에 이웃 마을과도 거래할 수 있습니다. 교환을 끄고 생산량과 분업의 변화를 살펴보세요.</p>
-    <p><strong>로봇의 일 선택</strong>재고와 이웃의 수요, 숙련도, 이동 비용이 다음 작업에 영향을 줍니다. 최소 8회 납품한 뒤 최근 최대 20회 중 80% 이상 같은 부품을 만들면 전문 표시가 붙습니다. 교역에서 전문 대수를 누르면 전체 분업과 주요 거래 상대를 볼 수 있습니다. 기록을 열면 시간이 멈춥니다.</p>
+    <p><strong>로봇의 일 선택</strong>재고와 이웃의 수요, 숙련도, 이동 비용이 다음 작업에 영향을 줍니다. 최소 8회 납품한 뒤 최근 최대 20회 중 80% 이상 같은 부품을 만들면 전문 표시가 붙습니다. 부품에서 전문 대수를 누르면 전체 분업과 주요 거래 상대를 볼 수 있습니다. 기록을 열면 시간이 멈춥니다.</p>
     <p><strong>마을 발전</strong>전지 4개로 창고를 지어 재고 부담을 낮춥니다. 12개를 더 모으면 공방의 생산성이 오르고, 다시 24개를 모으면 에너지 도시가 되어 충전이 빨라집니다.</p>
     <p><strong>자율 로봇 20대</strong>이름 밑의 막대는 남은 에너지입니다. 탐사 중 오르막과 이동 거리에 따라 에너지를 쓰고, 귀환 여유가 부족하면 충전소를 찾아갑니다.</p>
     <p><strong>탐사와 기억</strong>마을마다 여덟 곳을 탐사합니다. 낯선 지점과 한동안 가지 않은 곳을 우선하되, 에너지가 많이 든 길과 붐비는 곳은 덜 선택합니다. 기록을 누르면 시간을 멈추고 방문 내역과 신호 해석을 볼 수 있습니다.</p>
@@ -51,8 +56,31 @@
     <p><strong>07호의 도전</strong>직접 교신에서 받는 로봇의 해석을 보고 목표 번호에 맞는 빛을 보내세요. 세 번 성공하면 부스터 충전이 50% 빨라집니다.</p>
     <button id="backToLab" class="primary">관찰 계속하기</button>
   </div>
-  <div id="modes"><button id="cityTab" aria-pressed="true">도시 성장</button><button id="socialTab" aria-pressed="false">공동체</button><button id="townTab" aria-pressed="false">교역</button><button id="fleetTab" aria-pressed="false">로봇 추적</button><button id="signalTab" aria-pressed="false">교신</button></div>
-  <div class="switcher"><button id="lakeTab">호숫가</button><button id="pineTab">솔숲</button></div>
+  <div id="modes"><button id="civilTab" aria-pressed="false">문명</button><button id="cityTab" aria-pressed="true" aria-label="도시 성장">도시</button><button id="socialTab" aria-pressed="false">공동체</button><button id="townTab" aria-pressed="false" aria-label="부품 교역">부품</button><button id="fleetTab" aria-pressed="false" aria-label="로봇 추적">로봇</button><button id="signalTab" aria-pressed="false">교신</button></div>
+  <div id="civil" hidden>
+    <section id="civilMap">
+      <div class="cLine"><strong id="eraName"></strong><small id="tradeCount"></small></div>
+      <div id="eraScale" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="portList"></div>
+      <p id="flightHint"></p>
+      <div class="cActions"><button id="orbitalMap"></button><button id="routeJournal">교역 일지</button><button id="routesEnabled"></button></div>
+    </section>
+    <section id="civilTown" hidden>
+      <div class="cLine"><button id="prevPort" aria-label="이전 마을">‹</button><strong id="portName"></strong><button id="nextPort" aria-label="다음 마을">›</button></div>
+      <div id="industryName"></div>
+      <div id="warehouses" aria-label="품목별 재고"></div>
+      <div class="cProject"><b id="currentProject"></b><div><i id="projectBar"></i></div><small id="projectNeed"></small></div>
+      <div class="cActions"><button id="mapBack">‹ 전체 지도</button><button id="workshopTech"></button><button id="portToggle"></button></div>
+    </section>
+    <section id="orbital" hidden>
+      <div class="cLine"><button id="orbitBack">‹ 문명</button><strong id="orbitName"></strong><b id="orbitCount"></b></div>
+      <p id="orbitImpact"></p><div id="orbitStatus"></div><div id="orbitParts"></div>
+    </section>
+    <section id="bill" hidden>
+      <div class="cLine"><button id="manifestClose">‹ 돌아가기</button><strong id="manifestTitle"></strong></div><div id="manifest"></div>
+    </section>
+  </div>
+  <div class="switcher" id="villageSwitch"><button id="lakeTab">호숫가</button><button id="pineTab">솔숲</button></div>
   <div id="social" hidden>
     <section id="socialLive">
       <div class="line"><strong id="crewTitle"></strong><small id="giftCount"></small></div>
@@ -136,7 +164,7 @@
 <p>두 손가락을 모으면 우주까지 멀어지고, 벌리면 로봇에게 돌아와요. 아래 아이콘으로 시점을 선택할 수도 있어요.</p>
 <ul>
 <li><span data-icon="bot"></span><div><b>로봇</b>왼쪽 조이스틱으로 이동하고 화면을 밀어 둘러보세요. 오른쪽은 스캔과 가속입니다.</div></li>
-<li><span data-icon="people"></span><div><b>도시 성장 · 20 → 34대</b>1×를 두 번 누르면 10배속으로 건설과 기술 전수를 지켜볼 수 있어요. 공동체에서 개척 과정을 보고, 교역에서 부품 교환을 살펴보세요.</div></li>
+<li><span data-icon="people"></span><div><b>로봇 문명 · 20 → 40대</b>1×를 두 번 누르면 10배속으로 건설과 기술 전수를 지켜볼 수 있어요. 문명에서 마을을 누르면 특산품과 재고, 연구 중인 기술을 볼 수 있어요.</div></li>
 <li><span data-icon="city"></span><div><b>도시</b>빈 땅의 ＋ 표시를 눌러 시설을 지으세요.</div></li>
 <li><span data-icon="globe"></span><div><b>행성</b>행성을 돌려 신호를 찾고 조사를 시작하세요.</div></li>
 <li><span data-icon="orbit"></span><div><b>우주</b>탐사선을 보내 얼음 위성의 표본을 수집하세요.</div></li>
@@ -146,6 +174,6 @@
 </dialog>
 <div id="load"><div class="orb"></div><strong>WANDERING WORLD</strong><span id="loading">아르카에 착륙 중</span></div>
 <script type="module">
-import('./main.js?v=051').catch(e=>{ console.error(e); document.getElementById('loading').textContent='3D 화면을 열 수 없어요. Safari에서 새로고침해 주세요.'; });
+import('./main.js?v=060').catch(e=>{ console.error(e); document.getElementById('loading').textContent='3D 화면을 열 수 없어요. Safari에서 새로고침해 주세요.'; });
 </script>
 </body></html>

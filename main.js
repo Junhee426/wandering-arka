@@ -3,7 +3,7 @@ import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
 import {player,relay} from './gameplay.js?v=02';
-import {society} from './living.js?v=051';
+import {society} from './living.js?v=060';
 import {plots} from './growth.js';
 import {controls} from './controls.js';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
@@ -288,7 +288,7 @@ function camera(){
   if(cam.position.length()<floor){cam.position.setLength(floor);cam.up.copy(Y).applyQuaternion(axes);cam.lookAt(focus)}
  }
  culture.camera(cam,W,H);cam.updateProjectionMatrix();cam.updateMatrixWorld();
- world(t,cam,z,robot.n);satellites(t,z,cam);space.update(t,cam,spaceBlend,fly);
+ world(t,cam,culture.orbital?2:z,robot.n);satellites(t,culture.orbital?0:z,cam);space.update(t,cam,culture.orbital?0:spaceBlend,fly);
 }
 function smartDrive(){
  if(culture.open)return [0,0];
@@ -318,10 +318,12 @@ function loop(now){
  robot.update(dt,t,smartDrive(),z);
  if(stationDist()<4.1){autoTravel=false;land()}
  travel(Math.min(.4,elapsed));city.update(t);culture.tick(Math.min(.28,elapsed),t,z);camera();hud();
- if(gl)renderer.render(scene,cam);else renderer.render(scene,cam,space,z,t);
+ if(gl)renderer.render(scene,cam);else renderer.render(scene,cam,space,culture.orbital?2:z,t);
  if(!frames){$('load').classList.add('out');$('load').setAttribute('aria-hidden','true')}
  frames++;if(frames>10&&frames<71)cost+=elapsed;
  if(frames===71&&cost>2.1&&scale>1){scale=Math.max(1,scale*.7);renderer.setPixelRatio(scale)}
 }
 mapDraw();renderer.setAnimationLoop(loop);
-if(new URLSearchParams(location.search).get('view')==='community')culture.community();
+const options=new URLSearchParams(location.search),viewName=options.get('view');
+if(viewName==='community')culture.community();
+if(viewName==='civilization')culture.civilization(options.get('speed')==='10');

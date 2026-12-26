@@ -127,7 +127,7 @@ test('the deployed page loads its panel stylesheet and mobile positioning rules'
   const read=name=>readFile(new URL(name,import.meta.url),'utf8');
   const page=await read('index.html');
   const hrefs=Array.from(page.matchAll(/<link rel="stylesheet" href="([^"]+)"/g),m=>m[1]);
-  assert.equal(hrefs.length,2);
+  assert.deepEqual(hrefs.map(path=>path.split('?')[0]),['./design.css','./living.css','./exchange.css']);
   const styles=await Promise.all(hrefs.map(read));
   for(const css of styles) {
     assert.doesNotMatch(css,/<!doctype|<html|<script/i);
@@ -135,5 +135,7 @@ test('the deployed page loads its panel stylesheet and mobile positioning rules'
   }
   assert.match(styles[1],/#lab\s*\{[^}]*position:\s*fixed/);
   assert.match(styles[1],/orientation:\s*portrait/);
+  assert.match(styles[2],/#portList/);
+  assert.match(styles[2],/orientation:\s*portrait/);
   assert.match(styles[1],/body\.studying #ui\s*\{display:none/);
 });

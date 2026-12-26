@@ -1,3 +1,9 @@
+import {league,extraPower} from './league.js';
+import {freight} from './freight.js';
+import {precincts} from './precinct.js';
+import {relays} from './relays.js';
+import {exchangeView} from './exchange.js';
+import {atlas} from './atlas.js';
 import * as T from './three.js';
 import {ground,up,pos,Y,vec,mix,smooth,clamp,proj,R} from './world.js?v=03';
 import {populationModels} from './v02/inhabitants.js?v=022';
@@ -31,12 +37,12 @@ function tag(cls,html){
 }
 
 export function society(scene,obstacles,reset){
- const saveKey='wandering.world.arka.living.51';
+ const saveKey='wandering.world.arka.living.60';
  let raw,legacy,oldTrade,first;
  try{
    const saved=localStorage.getItem(saveKey);
    first=!saved;legacy=localStorage.getItem(legacyKey);
-   raw=saved??localStorage.getItem('wandering.world.arka.living.5')??localStorage.getItem('wandering.world.arka.living.4')??localStorage.getItem(key)??legacy;
+   raw=saved??localStorage.getItem('wandering.world.arka.living.51')??localStorage.getItem('wandering.world.arka.living.5')??localStorage.getItem('wandering.world.arka.living.4')??localStorage.getItem(key)??legacy;
    oldTrade=localStorage.getItem(economyKey)
  }catch{}
  const s=restore(raw),panel=$('lab'),tabs=[$('lakeTab'),$('pineTab')];
@@ -71,17 +77,22 @@ export function society(scene,obstacles,reset){
  const towns=enableGrowth(e),family=lineage(e);
  const social=commons(s,sim,choose,persist),pioneers=sim.pioneers.data;
  const homes=homesteads(scene,clearings),relations=friendships(scene,sim.pioneers.ties);
- let peopleMode=false,yaw=0;
+ let peopleMode=false,yaw=0,civilMode=false;
+ const network=league(s),l=s.league;
+ const board=exchangeView(s,held=>{history=held;updatePanel()},persist,i=>{town=i;community()});
+ const map=atlas(l,board,Array.from({length:4},()=>tag('harbor','')));
+ const convoys=freight(scene),factories=precincts(scene,obstacles),orbit=relays(scene);
+ const isOrbit=()=>civilMode&&open&&board.orbit;
  const locationTag=tag('village','');
  const city=frontier(scene,towns,obstacles,bodies,nodes);
  const banner=tag('site',''),apprentice=tag('site','');
  let cityMode=false,spread=0,frameCity=0;
- const population=()=>20+towns[0].children.length+towns[1].children.length;
- function census(){$('liveCount').textContent=population()+'대'}
+ const population=()=>20+towns[0].children.length+towns[1].children.length+(l.towns[2]?.workers||0)+(l.towns[3]?.workers||0);
+ function census(){const label=population()+'대';if($('liveCount').textContent!==label)$('liveCount').textContent=label}
  census();
  const plant=workshops(scene,shops),deposits=resources(scene,nodes);
  const labels=[tag('ore','구리'),tag('rock','규석'),tag('shop','작업장')];
- const output=()=>power(s)+pioneers.camps.reduce((n,c)=>n+(c?.level||0)*2,0)+districtPower(towns[0])+districtPower(towns[1])+e.towns.reduce((n,t)=>n+t.level*2,0);
+ const output=()=>extraPower(l)+power(s)+pioneers.camps.reduce((n,c)=>n+(c?.level||0)*2,0)+districtPower(towns[0])+districtPower(towns[1])+e.towns.reduce((n,t)=>n+t.level*2,0);
  const renderBots=bodies.map(b=>({id:b.id,x:b.x,z:b.z,yaw:b.yaw}));
  let townView=false,follow=false,paused=false,history=false,chosen=[0,3],clock=0,refreshTime=0,lastWrite=0;
  let panX=3,panZ=26.5,approach=0,frameStep=0;
@@ -138,7 +149,7 @@ export function society(scene,obstacles,reset){
    return (b.goal+1)+'번 충전소'
  }
  function choose(id){
-   peopleMode=false;cityMode=false;town=local(id);chosen[town]=id;townView=false;follow=true;history=false;
+   civilMode=peopleMode=false;cityMode=false;town=local(id);chosen[town]=id;townView=false;follow=true;history=false;
    dismiss();panel.scrollTop=0;tone(540);updatePanel()
  }
  function personal(){
@@ -176,7 +187,10 @@ export function society(scene,obstacles,reset){
  }
  function updatePanel(){
    const v=s.towns[town],q=s.turns[town],b=s.robots[q.receiver];
-   const signals=!peopleMode&&!cityMode&&!townView&&!follow;
+   const signals=!civilMode&&!peopleMode&&!cityMode&&!townView&&!follow;
+   $('civilTab').setAttribute('aria-pressed',String(civilMode));
+   $('civil').hidden=!civilMode;$('villageSwitch').hidden=civilMode;
+   if(civilMode)board.render();
    $('socialTab').setAttribute('aria-pressed',String(peopleMode));
    $('social').hidden=!peopleMode;
    if(peopleMode&&!history)social.display(town);
@@ -229,17 +243,24 @@ export function society(scene,obstacles,reset){
  function dismiss(){
    panel.classList.remove('guide');$('instructions').hidden=true;decision='';$('decision').hidden=true;$('actions').hidden=false;dirty=true}
  function observe(i){
-   reset();dismiss();peopleMode=false;open=true;town=i;tipTime=0;history=false;townView=false;follow=false;cityMode=true;family.reset();panel.scrollTop=0;
+   reset();dismiss();civilMode=peopleMode=false;open=true;town=i;tipTime=0;history=false;townView=false;follow=false;cityMode=true;family.reset();panel.scrollTop=0;
    panel.hidden=false;document.body.classList.add('studying');tone(630);updatePanel();
  }
  function close(){
-   open=false;peopleMode=false;paused=false;history=false;cityMode=false;dismiss();panel.hidden=true;document.body.classList.remove('studying');
+   open=false;civilMode=peopleMode=false;paused=false;history=false;cityMode=false;dismiss();panel.hidden=true;document.body.classList.remove('studying');
    reset();persist()
  }
  function community(){
    if(!open)observe(town);
-   dismiss();peopleMode=true;cityMode=townView=follow=history=false;social.reset();updatePanel()
+   dismiss();civilMode=false;peopleMode=true;cityMode=townView=follow=history=false;social.reset();updatePanel()
  }
+ function civilization(fast=false){
+   if(fast===true)multiplier=2;
+   if(!open)observe(town);
+   dismiss();civilMode=true;peopleMode=cityMode=townView=follow=history=false;
+   board.reset();map.reset();panel.scrollTop=0;updatePanel()
+ }
+ $('civilTab').onclick=civilization;
  $('socialTab').onclick=$('backSocial').onclick=community;
  function detail(page,id){
    if(!peopleMode)community();
@@ -248,10 +269,10 @@ export function society(scene,obstacles,reset){
  $('friends').onclick=()=>detail('friends',social.best(town));
  $('annals').onclick=()=>detail('log',-1);
  $('bestFriend').onclick=()=>detail('friends',track());
- $('cityTab').onclick=()=>{dismiss();peopleMode=false;cityMode=true;townView=false;follow=false;history=false;panel.scrollTop=0;updatePanel()};
+ $('cityTab').onclick=()=>{dismiss();civilMode=peopleMode=false;cityMode=true;townView=false;follow=false;history=false;panel.scrollTop=0;updatePanel()};
  $('cityHistory').onclick=()=>{history=true;panel.scrollTop=0;family.journal(town);$('chronicle').scrollTop=0;updatePanel()};
  $('journalClose').onclick=$('cityTab').onclick;
- $('townTab').onclick=()=>{dismiss();peopleMode=false;cityMode=false;townView=true;follow=false;history=false;panel.scrollTop=0;updatePanel()};
+ $('townTab').onclick=()=>{dismiss();civilMode=peopleMode=false;cityMode=false;townView=true;follow=false;history=false;panel.scrollTop=0;updatePanel()};
  $('backTown').onclick=$('townTab').onclick;
  for(const id of ['archive','division'])$(id).onclick=()=>{
    history=true;panel.scrollTop=0;life[id](town);updatePanel()
@@ -265,7 +286,7 @@ export function society(scene,obstacles,reset){
  $('allowTrade').onclick=()=>{e.trade=!e.trade;persist();tone(490);updatePanel()};
  $('connect').onclick=()=>{$('link').onclick();updatePanel()};
  $('fleetTab').onclick=()=>choose(track());
- $('signalTab').onclick=()=>{dismiss();peopleMode=false;cityMode=false;townView=false;follow=false;history=false;panel.scrollTop=0;tipTime=0;updatePanel()};
+ $('signalTab').onclick=()=>{dismiss();civilMode=peopleMode=false;cityMode=false;townView=false;follow=false;history=false;panel.scrollTop=0;tipTime=0;updatePanel()};
  $('journal').onclick=()=>{history=true;panel.scrollTop=0;updatePanel()};
  $('backFleet').onclick=()=>choose(track());
  $('signalHelp').onclick=()=>{
@@ -273,7 +294,7 @@ export function society(scene,obstacles,reset){
    dismiss();decision='guide';dirty=true;panel.classList.add('guide');$('instructions').hidden=false;panel.scrollTop=0
  };
  $('backToLab').onclick=()=>{dismiss();panel.scrollTop=0};
- $('radio').onclick=()=>observe(town);$('labClose').onclick=close;
+ $('radio').onclick=civilization;$('labClose').onclick=close;
  tabs.forEach((b,i)=>b.onclick=()=>{dismiss();social.reset();family.reset();town=i;tipTime=0;tone(480);dirty=true});
  $('pace').onclick=()=>{multiplier=(multiplier+1)%speed.length;dirty=true};
  $('watch').onclick=()=>{
@@ -313,17 +334,23 @@ export function society(scene,obstacles,reset){
        clock-=.1;
        const before=s.guided;
        const ready=city.step(s.life.elapsed<2.2,.1);
-       if(!sim.step(ready))continue;
-       advance(e);city.sync();census();persist();
+       const completed=sim.step(ready);
+       if(completed){advance(e);city.sync()}
+       const count=l.beacons,headcount=population();
+       network.step();
+       if(open&&civilMode&&count<6&&count!==l.beacons)tone(1280);
+       if(headcount!==population()||completed)census();
+       if(!completed)continue;
+       persist();
        if(open&&cityMode){
          if(towns[town].children.at(-1)?.born===e.round)tone(1175);
          else if(towns[town].buildings.at(-1)?.day===e.round)tone(880)
        }
        levels=s.towns.map(level);targets=s.turns.map(q=>q.target);
        const now=output();
-       if(open&&!peopleMode&&!cityMode&&!follow&&!townView&&now!==bonus){tone(930);message('시설 확장 완료 · 도시 전력 +'+now+' MW')}
+       if(open&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView&&now!==bonus){tone(930);message('시설 확장 완료 · 도시 전력 +'+now+' MW')}
        const last=s.towns[town].last;
-       if(open&&!peopleMode&&!cityMode&&!follow&&!townView&&last.manual){
+       if(open&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView&&last.manual){
          tone(last.ok?950:330);
          message(last.ok?(before<3&&s.guided>=3?'고속 충전 활성화! 부스터 충전 속도 +50%':'교신 성공! 누적 성공 '+s.guided+'회'):'교신 실패 · '+names[last.receiver]+' → '+stations[last.guess]+' 도착')
        }
@@ -336,9 +363,11 @@ export function society(scene,obstacles,reset){
    spread+=clamp(Math.min(1,(district.buildings.length+Number(!!district.project))/3)-spread,-dt*.55,dt*.55);
    frameCity+=clamp(Number(cityMode&&open)-frameCity,-dt*2,dt*2);
    progress=clamp(s.life.elapsed/4.8);
-   if(open&&(dirty||(follow||townView||cityMode||peopleMode)&&!history&&refreshTime>.21)){updatePanel();refreshTime=0}
-   if(open&&!peopleMode&&!cityMode&&!follow&&!townView)$('clock').style.transform='scaleX('+progress+')';
-   const zoom=mix(z,.46,smooth(0,1,blend));
+   if(open&&(dirty||(follow||townView||cityMode||peopleMode||civilMode)&&!history&&refreshTime>.21)){updatePanel();refreshTime=0}
+   if(open&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView)$('clock').style.transform='scaleX('+progress+')';
+   const zoom=isOrbit()?2:mix(z,.46,smooth(0,1,blend));
+   const overview=open&&civilMode&&!board.orbit&&board.focus<0;
+   factories(l.time,zoom,l);convoys(t,zoom,l,overview,board.focus);orbit(t,zoom,l,isOrbit());
    sim.display();
    const fade=1-Math.exp(-dt*18);
    for(const b of bodies){
@@ -348,7 +377,7 @@ export function society(scene,obstacles,reset){
      r.load=b.load;r.mine=b.state==='drill'?b.mine:-1;r.work=b.work;r.cargo=b.cargo;r.light=b.light;r.energy=b.energy;r.state=b.state;r.exchange=b.exchange;
    }
    const target=peopleMode?social.camera(town):null;
-   const focus=target?target.focus:open&&!peopleMode&&!cityMode&&!townView?(follow?track():s.turns[town].receiver):-1;
+   const focus=target?target.focus:open&&!civilMode&&!peopleMode&&!cityMode&&!townView?(follow?track():s.turns[town].receiver):-1;
    line.visible=open&&follow&&bodies[focus].path.length>0;
    if(line.visible)plot(bodies[focus]);
    models.update(renderBots,t,zoom,focus);stations3d(t,zoom,levels,targets,s.linked);
@@ -368,6 +397,11 @@ export function society(scene,obstacles,reset){
     width=vertical?0:w-r.x+5;height=vertical?h-r.y+5:0
    }
    const p=smooth(0,1,blend);
+   if(open&&civilMode){
+     roomX=w-width;roomY=h-height;
+     map.look(cam,w,h,roomX,roomY,frameStep,p);
+     return
+   }
    const active=renderBots[track()],k=1-Math.exp(-frameStep*7);
    const region=peopleMode?social.camera(town):null;
    const center=region?.xy||sites[town].center;
@@ -398,6 +432,7 @@ export function society(scene,obstacles,reset){
     el.style.left=x+'px';el.style.top=y+'px'
    }
    const viewing=open&&blend>.7&&Math.abs(move-town)<.15;
+   map.mark(cam,civilMode&&open&&blend>.75,w,h,roomX,roomY);
    locationTag.hidden=true;
    if(viewing&&peopleMode){
      const focus=social.camera(town),camp=pioneers.camps[town];
@@ -446,7 +481,7 @@ export function society(scene,obstacles,reset){
      }
    }
    goalTag.hidden=true;
-   pads.forEach((el,i)=>{if(viewing&&!peopleMode&&!cityMode&&!follow&&!townView)put(el,points[town][i],15);else el.hidden=true});
+   pads.forEach((el,i)=>{if(viewing&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView)put(el,points[town][i],15);else el.hidden=true});
    marker.hidden=true;
    labels.forEach(el=>el.hidden=true);
    if(viewing&&townView){
@@ -468,7 +503,7 @@ export function society(scene,obstacles,reset){
        const r=goalTag.getBoundingClientRect();
        if(r.left<4||r.right>roomX-4||r.bottom>roomY-4||r.top<4)goalTag.hidden=true
      }
-   }else if(viewing&&!peopleMode&&!cityMode){
+   }else if(viewing&&!civilMode&&!peopleMode&&!cityMode){
      marker.classList.remove('track');
      const q=s.turns[town],b=bodies[q.receiver];
      put(marker,models.roots[q.receiver].position,b.work?47:26);
@@ -489,6 +524,7 @@ export function society(scene,obstacles,reset){
  }
  function pick(x,y,cam,w,h,z){
    if((z>1.15&&!open)||decision||history)return false;
+   if(open&&civilMode)return map.pick(x,y);
    if(cityMode||!open&&z<.96){
      let near=-1,distance=cityMode?22:18;
      for(let n=0;n<14;n++){
@@ -522,5 +558,5 @@ export function society(scene,obstacles,reset){
  if(first)persist();
  window.addEventListener('pagehide',persist);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
- return {tick,camera,indicators,pick,close,community,get open(){return open},get bonus(){return bonus},get upgraded(){return s.guided>=3}}
+ return {tick,camera,indicators,pick,close,community,civilization,get orbital(){return isOrbit()},get open(){return open},get bonus(){return bonus},get upgraded(){return s.guided>=3}}
 }
