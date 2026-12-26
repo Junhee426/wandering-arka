@@ -1,11 +1,12 @@
 // Autonomous residents. Reproducible 100 ms world steps are independent of rendering.
 import {ground} from './world.js?v=03';
 import {colours,names,groups,local,finish,broadcast,successor} from './v02/language.js?v=022';
-import {sites,pits,docks,nodes} from './valley.js';
-import {market,preference,extract,deliver,exchange,resetWorker} from './market.js';
+import {sites,pits,docks,nodes} from './valley.js?v=05';
+import {market,preference,extract,deliver,exchange,resetWorker} from './market.js?v=05';
 import {specialty,ores,partNames} from './economy.js';
+import {plots,plans} from './growth.js';
 export {sites};
-export const activities={seek:'광맥 이동',drill:'채취 중',deliver:'운반 중',explore:'탐사 중',rest:'지형 조사',return:'충전소 복귀',charging:'충전 중',courier:'신호 수신',signal:'신호 발신',watch:'동료 관찰',solar:'비상 충전'};
+export const activities={build:'현장 이동',install:'시공 중',seek:'광맥 이동',drill:'채취 중',deliver:'운반 중',explore:'탐사 중',rest:'지형 조사',return:'충전소 복귀',charging:'충전 중',courier:'신호 수신',signal:'신호 발신',watch:'동료 관찰',solar:'비상 충전'};
 export const lights=['민트','금빛','보라'];
 const range=(a,b)=>Math.hypot(a.x-b[0],a.z-b[1]);
 const bounded=(v,max)=>Number.isFinite(v)&&Math.abs(v)<=max;
@@ -119,9 +120,37 @@ export function colony(s,nav,legacyRaw){
  // Choose between real jobs only when a survey or the previous duty ends.
  // Estimate travel on the terrain and refine that estimate with this robot's
  // measured trip costs. No robot ID, profession flag or quota chooses an ore.
+ // A resident volunteers at the nearest reachable edge of a new site. Once
+ // apprentices are available, the founders can return to prospecting.
+ const access=new Map();
+ function volunteer(b,i,team){
+   const district=e.growth?.[i],p=district?.project;
+   if(!p||p.builder!==undefined||b.energy<43||life.elapsed>5.9||
+      district.children.some(c=>['build','assemble'].includes(c.job))||
+      team.some(r=>r.state==='build'||r.state==='install'))return false;
+   const [x,z]=plots[i][p.slot],key=i*8+p.slot;
+   if(!access.has(key)){
+     const [u,v]=docks[i][1],base=Math.atan2(u-x,v-z);
+     let stop=null;
+     for(const r of [2.6,3.2,4.2]){
+       for(let j=0;j<16;j++){
+         const a=base+Math.ceil(j/2)*(j%2?1:-1)*Math.PI/8;
+         const target=[x+Math.sin(a)*r,z+Math.cos(a)*r];
+         if(nav.route(u,v,...target).length){stop=target;break}
+       }
+       if(stop)break
+     }
+     access.set(key,stop)
+   }
+   const stop=access.get(key);
+   if(!stop||range(b,stop)*1.4+14>b.energy||!navigate(b,'build',p.slot,stop,nav))return false;
+   b.reason=plans[p.type].name+(p.type==='robot'?' 조립':' 건설');
+   remember(b,b.reason+' 지원');return true
+ }
  function decide(b){
    const town=local(b.id),w=e.workers[b.id],team=groups[town].map(id=>bots[id]);
    if(b.energy<35){home(b);return}
+   if(volunteer(b,town,team))return;
    if(!b.visits||b.streak>=2||life.elapsed>6||team.filter(onJob).length>=4||random()<.14){explore(b);return}
    const options=[];
    for(let k=0;k<2;k++){
@@ -220,7 +249,7 @@ export function colony(s,nav,legacyRaw){
    }
  }
  function chooseTeam(g){
-   const ready=g.map(id=>bots[id]).filter(b=>!onJob(b)&&b.energy>=46&&b.state!=='charging'&&b.state!=='return'&&b.state!=='solar');
+   const ready=g.map(id=>bots[id]).filter(b=>!onJob(b)&&b.state!=='build'&&b.state!=='install'&&b.energy>=46&&b.state!=='charging'&&b.state!=='return'&&b.state!=='solar');
    // Limit duty interruptions. Prefer nearby, less experienced receivers.
    const score=b=>s.robots[b.id].attempts*2+range(b,sites[local(b.id)].center)*.12+
      (b.lastDuty===s.round?4:0)+b.assignments*.4;
@@ -280,6 +309,23 @@ export function colony(s,nav,legacyRaw){
      if(b.timer>.95)decide(b)
      return
    }
+   if(was==='build'||was==='install'){
+     const p=e.growth?.[i]?.project;
+     if(!p||p.slot!==b.goal||p.builder!==undefined){
+       b.state='rest';b.path=[];b.timer=.4;return
+     }
+     if(b.path.length){stepMotion(b);return}
+     if(range(b,b.end)>.1){b.state='rest';return}
+     if(was==='build'){
+       const [x,z]=plots[i][p.slot];
+       b.state='install';b.timer=0;b.yaw=Math.atan2(x-b.x,b.z-z)
+     }else if(b.timer>=.7){
+       p.builder=groups[i].indexOf(b.id);
+       b.energy=Math.max(0,b.energy-2);
+       remember(b,b.reason+' · 현장 조립 완료');b.state='rest';b.timer=0
+     }
+     return
+   }
    if(was==='explore'){
      const min=Math.min(...sites[i].pads.map(p=>range(b,p)));
      if(b.energy<Math.max(22,min*1.35+6)){home(b);return}
@@ -308,11 +354,11 @@ export function colony(s,nav,legacyRaw){
    }
  }
  if(rebuild||s.turns.some(q=>bots[q.receiver].state!=='courier'&&bots[q.receiver].resume!=='courier'))assign();
- function step(){
+ function step(crewReady=true){
    life.time+=.1;life.elapsed+=.1;
    for(let i=0;i<2;i++)glow[i]=Math.max(0,glow[i]-.08);
    bots.forEach(move);
-   if(life.elapsed>=4.8&&s.turns.every(q=>{
+   if(crewReady&&life.elapsed>=4.8&&s.turns.every(q=>{
      const b=bots[q.receiver];
      return b.state==='courier'&&!b.path.length&&range(b,sites[local(b.id)].pads[q.guess])<.1
    }))return conclude();
@@ -330,7 +376,7 @@ export function colony(s,nav,legacyRaw){
  }
  function display(){
    for(const b of bots){
-     b.work=b.state==='drill'||b.state==='charging'||b.state==='courier'&&!b.path.length;
+     b.work=b.state==='install'||b.state==='drill'||b.state==='charging'||b.state==='courier'&&!b.path.length;
      b.cargo=false;b.exchange=0;
    }
    for(const q of s.turns){

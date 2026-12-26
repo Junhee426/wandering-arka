@@ -233,3 +233,88 @@ body.studying #game{cursor:default}
 .ratio,.ratio i{display:block;background:#82cbfb;height:5px;border-radius:4px;overflow:hidden}
 .ratio{margin:0 10% 5px}.ratio.idle{background:#8496aa33}
 .ratio i{background:#ffa355;border-radius:0}
+
+/* City growth · workshop drawings, live construction and apprenticeship */
+.growthLine,#cityStats,#supply,#supply span,#blueprint{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#expansion,#chronicle{font-variant-numeric:tabular-nums}
+#cityStats{margin-bottom:10px;color:#dfecfa;font-size:14px}
+#cityDay{color:#b6cde4}
+#supply{gap:15px}
+#supply svg,#chronicle svg{width:18px;height:18px;color:#88deff}
+#supply span+span svg{color:#ffd176}
+#supply b{font-size:15px;color:#fff}
+#blueprint{background:linear-gradient(105deg,#1648549c,#103a424d);border:1px solid #73ead251;border-radius:16px;padding:13px 14px;gap:14px;--accent:#80fadd}
+#blueprint.waitingPlan{--accent:#ffd284;background:linear-gradient(110deg,#62432966,#43293822);border-color:#ffd68855}
+#planIcon{flex:none;border:1px solid #dbffee26;background:repeating-linear-gradient(0deg,#ffffff09 0 1px,transparent 1px 10px),repeating-linear-gradient(90deg,#ffffff09 0 1px,transparent 1px 10px);border-radius:12px;width:53px;height:56px;display:grid;place-items:center}
+#planIcon svg{width:34px;height:34px;color:var(--accent)}
+#planText{flex:1}
+#planName{font-size:17px;letter-spacing:-.04em}
+#planRate,#buildFill{color:var(--accent)}
+#buildTrack{height:6px;margin:9px 0 7px;background:#020a1c8c;border-radius:8px;overflow:hidden}
+#buildFill{display:block;height:100%;background:currentColor;border-radius:6px}
+#planCost,#districtLine,#chronicle p,#inheritance,.waiting{font-size:14px;line-height:1.5;color:#d7e3f2}
+#districtLine{margin:6px 0}
+#lab #cityHistory{min-height:36px;border:0;background:none;color:#87f6dc;padding:0 3px}
+#cityHistory b{font-size:19px}
+#lineage{border-radius:15px;background:#050d1f96;padding:10px 12px 13px;border:1px solid #cae0ff24}
+#lab #lineage button{border-radius:12px;width:36px;min-height:34px;font-size:21px;color:#a9d5f5}
+#lab #lineage button:disabled{opacity:.29}
+#succession{font-size:14px}
+#succession strong{font-size:17px}
+#succession b{font-size:13px;color:#89ebff}
+#succession small,#chronicle small{font-size:12px;color:#abc2dc;margin-left:4px}
+#inheritance{margin-top:8px}
+#inheritance b{color:white}
+.legacyWords,.waiting{text-align:center;word-break:keep-all}
+.legacyWords{margin-top:6px;border-top:1px solid #a3e5ff26;padding-top:6px;font-size:13px;color:#9df5e5}
+#cityJournal>.growthLine{position:sticky;top:-1px;background:#10253a;padding:6px 0}
+#cityJournal strong{font-size:16px;color:#fff}
+#chronicle{max-height:min(45dvh,480px);overflow-y:auto;overscroll-behavior:contain}
+#chronicle p{margin:6px 0}
+#chronicle article{display:flex;gap:12px;padding:12px 0;line-height:1.65;color:#c7dbef;border-top:1px solid #bddeff2b}
+#chronicle article>div{flex:1}
+#chronicle svg{margin-top:3px;color:var(--mint)}
+#chronicle small{float:right}
+.skillRows{display:flex;gap:8px;justify-content:space-between;font-size:12px}
+.skillRows b{display:block;color:#95f3dd}
+.signalTag.site{background:#062339f5;color:white;font-size:13px;border-color:#8dffe6;padding:5px 10px}
+.signalTag.site b{color:#8dffe6}
+@media(max-height:480px),(orientation:portrait) and (max-height:780px){
+ #blueprint{padding:8px 10px;gap:10px}
+ #cityStats{margin-bottom:5px}
+ #buildTrack{margin:6px 0 5px}
+ #districtLine{margin:2px 0}
+ #lineage{padding:6px 10px 8px}
+ #inheritance{margin-top:4px}
+ .legacyWords{padding-top:3px;margin-top:3px}
+ #chronicle{max-height:calc(100dvh - var(--top) - var(--bot) - 120px)}
+}
+@media(orientation:portrait) and (max-height:780px){#chronicle{max-height:calc(59dvh - 110px)}}
+@media(max-width:380px),(max-width:760px) and (orientation:landscape){
+ #planName{font-size:16px}
+ #planCost,#districtLine,#inheritance,.waiting,#succession{font-size:13px}
+ #planIcon{width:41px;height:48px}
+}
+
+#lab #modes button{white-space:nowrap;padding-inline:0}
+#lab #modes{gap:2px}
+#lab.survey:has(#cityJournal:not([hidden])) #modes{display:none}
+@media(max-width:390px),(orientation:landscape) and (max-width:850px){#lab #modes button{font-size:14px}}
+@media(max-height:480px){
+ #lab:has(#expansion:not([hidden])){padding-block:5px 7px}
+ #lab:has(#expansion:not([hidden])) header{top:-5px}
+ #lab #cityHistory{min-height:31px}
+ #districtLine{margin:1px 0}
+ #expansion #blueprint{padding-block:6px}
+ #lab #lineage button{min-height:31px}
+ #inheritance{margin-top:2px}
+ #cityStats{margin:3px 0}
+}
+@media(max-height:370px),(orientation:portrait) and (max-height:640px){
+ #expansion #blueprint{padding-block:4px}
+ #expansion #planIcon{height:41px}
+ #lineage{padding-block:3px}
+ #lab #lineage button{min-height:28px}
+ #districtLine,#cityStats,.waiting,#planCost,#inheritance{font-size:13px}
+ #lab #modes button{min-height:29px}
+}

@@ -6,8 +6,8 @@ function intersects(a,b,c){
  const k=Math.min(1,Math.max(0,(x*u+z*v)/(x*x+z*z||1)));
  return (u-k*x)**2+(v-k*z)**2<c[2]**2
 }
-export function navigator(center,obstacles){
- const circles=obstacles.filter(o=>distance(center,[o.x,o.z])<11).map(o=>[o.x,o.z,o.r+.44]);
+export function navigator(center,obstacles,radius=11){
+ const circles=obstacles.filter(o=>distance(center,[o.x,o.z])<radius).map(o=>[o.x,o.z,o.r+.44]);
  const outside=p=>circles.every(c=>distance(p,c)>c[2]);
  const clear=(a,b)=>!circles.some(c=>intersects(a,b,c));
  const corners=[];

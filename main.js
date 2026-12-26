@@ -1,9 +1,10 @@
 import * as T from './three.js';
-import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.js?v=03';
+import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.js?v=05';
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
 import {player,relay} from './gameplay.js?v=02';
-import {society} from './living.js?v=04';
+import {society} from './living.js?v=05';
+import {plots} from './growth.js';
 import {controls} from './controls.js';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
 
@@ -30,7 +31,7 @@ sun.shadow.camera.updateProjectionMatrix();
 const hemi=new T.HemisphereLight(0xe6edff,0x77659d,1.65);
 const rimLight=new T.DirectionalLight(0x8acaff,.55);rimLight.position.set(1,.25,-.94);
 scene.add(sun,sun.target,hemi,rimLight);
-const obstacles=[],world=makeWorld(scene,obstacles),district=new T.Group();scene.add(district);district.userData.immovable=true;
+const obstacles=[],world=makeWorld(scene,obstacles,plots.flat()),district=new T.Group();scene.add(district);district.userData.immovable=true;
 const city=makeCity({group:district,pos,up,ground,obstacles});
 for(const obj of scene.children) if(obj.isMesh||obj.isGroup) obj.userData.immovable=true;
 const robot=player(scene,obstacles),space=makeSpace(scene),satellites=relay(scene);

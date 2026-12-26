@@ -190,7 +190,8 @@ function promenade(group){
  let m=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));m.receiveShadow=true;group.add(m);
  return pts
 }
-function details(group,obstacles){
+function details(group,obstacles,reserved){
+ const onLot=(x,z,r)=>reserved.some(([a,b])=>(x-a)**2+(z-b)**2<r*r);
  const proto=new T.Object3D(),batches=new Map(),pts=promenade(group);
  const geos={tree:new T.ConeGeometry(1,1,7),foliage:new T.DodecahedronGeometry(1),wood:new T.CylinderGeometry(.64,1,1,5),flower:new T.OctahedronGeometry(.9),rock:new T.IcosahedronGeometry(1),cube:new T.BoxGeometry(),glass:new T.BoxGeometry(),cliff:new T.CylinderGeometry(.94,1.1,1,7)};
  function add(key,x,z,h,w,y,d,c,angle=0){
@@ -201,6 +202,7 @@ function details(group,obstacles){
  function tree(x,z,s,kind){
  const h=ground(x,z);if(h<.66||h>16||town(x,z)<1||gap(x,z)<2.3||hypot(x,z-36)<5||abs(x+29)<4&&z<-1&&z>-16)return;
  const c=rand();
+ if(onLot(x,z,2.05+.8*s))return;
  if(hypot(x,z)<80)obstacles.push({x,z,r:.14*s});
  if(kind!==2)add('wood',x,z,h+.85*s,.16*s,2*s,.16*s,0x583b33);
  if(kind===0){
@@ -227,7 +229,9 @@ function details(group,obstacles){
  for(let i=0;i<680;i++){
    const x=rand()*194-97,z=rand()*160-98,h=ground(x,z);if(town(x,z)<1||h<.46||gap(x,z)<2.45||hypot(x,z-36)<5)continue;
    const s=rand()**3*1.25+.22;
-   add('rock',x,z,h,s*1.27,s*.85,s,rand()>.5?0x687789:0x616871,rand()*5);
+   const shade=rand()>.5?0x687789:0x616871,yaw=rand()*5;
+   if(onLot(x,z,1.8+s))continue;
+   add('rock',x,z,h,s*1.27,s*.85,s,shade,yaw);
    if(s>.78)obstacles.push({x,z,r:s*.74});
  }
  for(let i=0;i<2100;i++){
@@ -380,10 +384,10 @@ function twilight(field){
    }`}));
  veil.renderOrder=-5;return veil;
 }
-export function makeWorld(scene,obstacles){
+export function makeWorld(scene,obstacles,reserved=[]){
  const field=weatherTexture();
  const land=geology(),water=ocean(field),detail=new T.Group();scene.add(land,water,detail);
- details(detail,obstacles);const fall=falls(detail,field);
+ details(detail,obstacles,reserved);const fall=falls(detail,field);
  const rim=atmosphere(field),veil=twilight(field);scene.add(rim,veil);
  return (t,cam,zoom,n)=>{
   water.material.uniforms.time.value=t;fall.uniforms.t.value=t;

@@ -35,7 +35,7 @@ function valid(e){
     sum(b.partners,n=>n)<=b.trades))return false;
  if(!list(e.towns,2,(v,t)=>v&&nat(v.level)&&v.level<=costs.length&&nat(v.trades)&&v.trades>=e.linkedTrades&&
     nat(v.cells)&&nat(v.bank)&&nat(v.spent)&&v.spent===sum(costs.slice(0,v.level),n=>n)&&
-    v.cells===v.spent+v.bank&&v.cells===sum(groups[t],i=>w[i].cells)&&
+    nat(v.invested??0)&&v.cells===v.spent+v.bank+(v.invested??0)&&v.cells===sum(groups[t],i=>w[i].cells)&&
     2*v.trades-e.linkedTrades===sum(groups[t],i=>w[i].trades)))return false;
  if(!e.harvested.every((n,k)=>n===sum(w,b=>b.made[k])&&n===sum(w,b=>b.stock[k]+b.cells)))return false;
  const entries=[0,0];
