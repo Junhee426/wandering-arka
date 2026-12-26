@@ -3,7 +3,7 @@ import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
 import {player,relay} from './gameplay.js?v=02';
-import {society} from './field.js?v=03';
+import {society} from './living.js?v=04';
 import {controls} from './controls.js';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
 
