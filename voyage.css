@@ -1,0 +1,50 @@
+#lab #modes{gap:1px}
+#lab #modes button{font-size:14px;padding:0}
+#lab #modes #socialTab{flex:1.44}
+#journey{padding-top:5px;color:#f3f7ff;font-variant-numeric:tabular-nums}
+#viewSelect,.flightActions,#cargoStats{display:flex;align-items:center;gap:5px}
+#lab #viewSelect button,#lab .flightActions button{border-radius:11px;padding:0 3px;flex:1;white-space:nowrap;min-height:38px;font-size:14px}
+#lab #viewSelect button:first-child{flex:1.27}
+#lab #viewSelect button[aria-pressed=true]{background:var(--accent);color:#041626;border-color:transparent;font-weight:750}
+#spaceReport{padding:14px 1px 10px}
+#missionLine{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#phaseTitle{font-size:18px;letter-spacing:-.045em}
+#phaseNote{font-size:13px;color:var(--accent)}
+#spaceProgress{height:4px;margin:10px 0 13px;border-radius:4px;overflow:hidden;background:#2d4963}
+#spaceProgress i{display:block;height:100%;background:var(--accent)}
+#cargoStats{align-items:stretch;gap:0}
+#cargoStats div{display:flex;flex:1;flex-direction:column;gap:3px;align-items:center;justify-content:center;border-right:1px solid #a5dcfa2e}
+#cargoStats div:last-child{border:0}
+#cargoStats small{font-size:12px;color:#bed2e4;white-space:nowrap}
+#cargoStats b{font-size:16px;color:white}
+#cargoStats div:nth-last-child(n+5)~div b,#cargoStats div:first-child:nth-last-child(6) b{font-size:14px}
+#flightNews{line-height:1.42;letter-spacing:-.035em;font-size:13px;margin:13px 0 0;color:#daedff;word-break:keep-all;min-height:1.5em}
+#lab .flightActions button{font-size:13px;min-height:38px;color:#d6edff}
+#lab .flightActions [aria-pressed=true]{color:var(--mint);border-color:#7dffda70;background:#73ffd914}
+#lab #flightLog{background:#263e59;color:#ecf8ff}
+#lab #spaceBack{width:100%;margin-bottom:5px;background:#234761}
+#tripRecords h3{font-size:15px;margin:11px 0 5px;color:#ddf6ff}
+#tripRecords>div{padding:6px 0;display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid #9ec3e925;font-size:13px;word-break:keep-all}
+#tripRecords small{color:#bdd0e1;font-size:12px;white-space:nowrap}
+#tripRecords span{text-align:right}
+.worldTag{position:absolute;transform:translate(-50%,-50%);text-align:center;padding:4px 9px;border-radius:12px;background:#050e20d9;box-shadow:0 0 18px #0004;border:1px solid #9bbdda3b;white-space:nowrap}
+.worldTag b,.worldTag small{display:block;color:var(--accent);letter-spacing:-.03em;line-height:1.28;font-size:14px}
+.worldTag small{color:#d3e3f5;font-size:11px}
+@media (max-width:370px), (orientation:landscape) and (max-width:875px){
+ #lab #modes button{font-size:12px}
+ #lab #viewSelect button,#lab .flightActions button{font-size:12px}
+ #flightNews{font-size:12px}
+ #cargoStats small{font-size:11px}
+}
+@media(max-height:730px){
+ #spaceReport{padding:9px 0}
+ #flightNews{margin-top:8px}
+ #spaceProgress{margin:6px 0 9px}
+ #lab #viewSelect button,#lab .flightActions button{min-height:34px}
+ #phaseTitle{font-size:16px}
+}
+@media(max-height:640px) and (orientation:portrait),(max-height:370px) and (orientation:landscape){
+ #lab #viewSelect button,#lab .flightActions button{min-height:30px}
+ #cargoStats b{font-size:14px}
+ .worldTag small{display:none}
+}

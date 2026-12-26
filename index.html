@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080f22">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Wandering World · 아르카 · 발견과 전수 v0.7.0</title>
+<title>Wandering World · 아르카 · 행성 개척과 교역 v0.8.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235fefd5'/%3E%3Ccircle cx='20' cy='20' r='12' fill='%23172535'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./design.css?v=02">
 <link rel="stylesheet" href="./living.css?v=060">
 <link rel="stylesheet" href="./exchange.css?v=070">
+<link rel="stylesheet" href="./voyage.css">
 </head>
 <body data-mode="0">
 <canvas id="game" aria-label="아르카 3D 게임 화면"></canvas>
@@ -32,8 +33,11 @@
 </div>
 <div id="indicators"></div>
 <section id="lab" aria-label="로봇 관찰실" hidden>
-  <header><h2><span class="spectrum"><i></i><i></i><i></i></span>관찰실 <small>v0.7.0</small></h2><button id="observerHome" aria-label="관찰 시점 복귀"></button><button id="observerFold" aria-label="관찰창 접기" aria-expanded="true"></button><button id="signalHelp" aria-label="로봇 관찰 도움말">?</button><button id="pause" aria-label="시간 정지" aria-pressed="false">Ⅱ</button><button id="pace" aria-label="관찰 배속 변경">1×</button><button id="labClose" aria-label="관찰 마치기" data-icon="close"></button></header>
+  <header><h2><span class="spectrum"><i></i><i></i><i></i></span>관찰실 <small>v0.8.0</small></h2><button id="observerHome" aria-label="관찰 시점 복귀"></button><button id="observerFold" aria-label="관찰창 접기" aria-expanded="true"></button><button id="signalHelp" aria-label="로봇 관찰 도움말">?</button><button id="pause" aria-label="시간 정지" aria-pressed="false">Ⅱ</button><button id="pace" aria-label="관찰 배속 변경">1×</button><button id="labClose" aria-label="관찰 마치기" data-icon="close"></button></header>
   <div id="instructions" hidden>
+    <p><strong>우주 개척</strong>우주 탭에서 1×를 세 번 눌러 20배속으로 지켜보세요. 네 마을이 궤도 중계기 한 기를 가동하면 조선소에서 탐사선 두 척을 차례로 조립합니다. 첫 출발까지는 시간이 걸려요.</p>
+    <p><strong>행성 정착</strong>루벨과 세라를 누르면 현지 로봇이 광맥을 조사하고 발전 기지와 정제소를 세우는 모습이 보여요. 루벨은 전력셀, 세라는 회로가 있어야 주거 모듈과 우주항을 건설할 수 있어요.</p>
+    <p><strong>행성 간 교역</strong>코발트와 메탄 얼음이 아르카로 들어오면 대형 화물선을 만들어요. 양쪽 우주항이 가동되면 두 정착지가 직접 교역합니다. 교역을 끄면 새 화물의 출발을 보류합니다. 항해 일지를 열면 시간이 멈춥니다.</p>
     <p><strong>문명 관찰</strong>1×를 두 번 누르면 10배속입니다. 문명에서 마을을 누르면 현지 모습과 산업을 볼 수 있어요. 개척 전인 마을을 누르면 해당 개척단을 따라갑니다.</p>
     <p><strong>자유롭게 관찰하기</strong>게임 화면을 두 손가락으로 확대하거나 한 손가락으로 움직이세요. 조준점으로 시점을 되돌리고 아래 화살표로 관찰창을 접습니다. 접어도 배속과 일시정지를 바꿀 수 있어요.</p>
     <p><strong>마을 연구</strong>공장이 생기면 여분의 특산품 1개로 실험합니다. 연구할 분야를 누르면 가능한 순간부터 우선하며, 같은 버튼을 다시 누르면 자동으로 돌아가요. 다른 연구로 옮겨도 기존 진도와 재료는 유지됩니다.</p>
@@ -59,7 +63,23 @@
     <p><strong>07호의 도전</strong>직접 교신에서 받는 로봇의 해석을 보고 목표 번호에 맞는 빛을 보내세요. 세 번 성공하면 부스터 충전이 50% 빨라집니다.</p>
     <button id="backToLab" class="primary">관찰 계속하기</button>
   </div>
-  <div id="modes"><button id="civilTab" aria-pressed="false">문명</button><button id="cityTab" aria-pressed="true" aria-label="도시 성장">도시</button><button id="socialTab" aria-pressed="false">공동체</button><button id="townTab" aria-pressed="false" aria-label="부품 교역">부품</button><button id="fleetTab" aria-pressed="false" aria-label="로봇 추적">로봇</button><button id="signalTab" aria-pressed="false">교신</button></div>
+  <div id="modes"><button id="spaceTab" aria-pressed="false">우주</button><button id="civilTab" aria-pressed="false">문명</button><button id="cityTab" aria-pressed="true" aria-label="도시 성장">도시</button><button id="socialTab" aria-pressed="false">공동체</button><button id="townTab" aria-pressed="false" aria-label="부품 교역">부품</button><button id="fleetTab" aria-pressed="false" aria-label="로봇 추적">로봇</button><button id="signalTab" aria-pressed="false">교신</button></div>
+  <section id="journey" aria-label="우주 개척" hidden>
+    <div id="spaceLive">
+      <div id="viewSelect"><button id="orbitMap">항로 지도</button><button id="dockyard">조선소</button><button id="rubel">루벨</button><button id="sera">세라</button></div>
+      <div id="spaceReport">
+        <div id="missionLine"><strong id="phaseTitle"></strong><b id="phaseNote"></b></div>
+        <div id="spaceProgress"><i></i></div>
+        <div id="cargoStats"></div>
+        <p id="flightNews"></p>
+      </div>
+      <div class="flightActions"><button id="spaceTrade" aria-pressed="true">교역 켬</button><button id="autoTour" aria-pressed="false">자동 관찰</button><button id="flightLog">항해 일지 ›</button></div>
+    </div>
+    <div id="spaceDiary" hidden>
+      <button id="spaceBack">‹ 우주 관찰 계속하기</button>
+      <div id="tripRecords"></div>
+    </div>
+  </section>
   <div id="civil" hidden>
     <section id="civilMap">
       <div class="cLine"><strong id="eraName"></strong><small id="tradeCount"></small></div>
@@ -178,7 +198,7 @@
 <p>두 손가락을 모으면 우주까지 멀어지고, 벌리면 로봇에게 돌아와요. 아래 아이콘으로 시점을 선택할 수도 있어요.</p>
 <ul>
 <li><span data-icon="bot"></span><div><b>로봇</b>왼쪽 조이스틱으로 이동하고 화면을 밀어 둘러보세요. 오른쪽은 스캔과 가속입니다.</div></li>
-<li><span data-icon="people"></span><div><b>로봇 문명 · 20 → 40대</b>1×를 두 번 누르면 10배속으로 건설과 기술 전수를 지켜볼 수 있어요. 문명에서 마을을 누르면 특산품과 재고, 연구 중인 기술을 볼 수 있어요.</div></li>
+<li><span data-icon="people"></span><div><b>로봇 문명 · 20 → 46대</b>1×를 두 번 누르면 10배속으로 건설과 기술 전수를 지켜볼 수 있어요. 문명에서 마을을 누르면 특산품과 재고, 연구 중인 기술을 볼 수 있어요. 우주 탭에서 20배속으로 조선소와 행성 개척 과정을 지켜보세요.</div></li>
 <li><span data-icon="city"></span><div><b>도시</b>빈 땅의 ＋ 표시를 눌러 시설을 지으세요.</div></li>
 <li><span data-icon="globe"></span><div><b>행성</b>행성을 돌려 신호를 찾고 조사를 시작하세요.</div></li>
 <li><span data-icon="orbit"></span><div><b>우주</b>탐사선을 보내 얼음 위성의 표본을 수집하세요.</div></li>
@@ -188,6 +208,6 @@
 </dialog>
 <div id="load"><div class="orb"></div><strong>WANDERING WORLD</strong><span id="loading">아르카에 착륙 중</span></div>
 <script type="module">
-import('./main.js?v=070').catch(e=>{ console.error(e); document.getElementById('loading').textContent='3D 화면을 열 수 없어요. Safari에서 새로고침해 주세요.'; });
+import('./main.js?v=080').catch(e=>{ console.error(e); document.getElementById('loading').textContent='3D 화면을 열 수 없어요. Safari에서 새로고침해 주세요.'; });
 </script>
 </body></html>

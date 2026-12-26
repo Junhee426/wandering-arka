@@ -1,3 +1,5 @@
+import {expedition} from './voyage.js';
+import {observatory} from './voyage-view.js';
 import {league,extraPower,knows,townName} from './league.js?v=070';
 import {institute,researchPower,samples} from './research.js';
 import {discoveryArt} from './discovery-art.js';
@@ -40,12 +42,12 @@ function tag(cls,html){
 }
 
 export function society(scene,obstacles,reset,record){
- const saveKey='wandering.world.arka.living.70';
+ const saveKey='wandering.world.arka.living.80';
  let raw,legacy,oldTrade,first;
  try{
    const saved=localStorage.getItem(saveKey);
    first=!saved;legacy=localStorage.getItem(legacyKey);
-   raw=saved??localStorage.getItem('wandering.world.arka.living.60')??localStorage.getItem('wandering.world.arka.living.51')??localStorage.getItem('wandering.world.arka.living.5')??localStorage.getItem('wandering.world.arka.living.4')??localStorage.getItem(key)??legacy;
+   raw=saved??localStorage.getItem('wandering.world.arka.living.70')??localStorage.getItem('wandering.world.arka.living.60')??localStorage.getItem('wandering.world.arka.living.51')??localStorage.getItem('wandering.world.arka.living.5')??localStorage.getItem('wandering.world.arka.living.4')??localStorage.getItem(key)??legacy;
    oldTrade=localStorage.getItem(economyKey)
  }catch{}
  const s=restore(raw),panel=$('lab'),tabs=[$('lakeTab'),$('pineTab')];
@@ -81,8 +83,10 @@ export function society(scene,obstacles,reset,record){
  const towns=enableGrowth(e),family=lineage(e,s);
  const social=commons(s,sim,choose,persist),pioneers=sim.pioneers.data;
  const homes=homesteads(scene,clearings),relations=friendships(scene,sim.pioneers.ties);
- let peopleMode=false,yaw=0,civilMode=false;
+ let peopleMode=false,yaw=0,civilMode=false,spaceMode=false;
  const network=league(s),l=s.league;
+ const trip=expedition(s);
+ const voyage=observatory(s,trip,held=>{history=held;panel.scrollTop=0;updatePanel()},persist);
  const labs=institute(s,knows,(i,title)=>{
    if(open&&civilMode){
      board.report(townName(l,i)+' · '+title+' 개발');
@@ -97,12 +101,12 @@ export function society(scene,obstacles,reset,record){
  const city=frontier(scene,towns,obstacles,bodies,nodes);
  const banner=tag('site',''),apprentice=tag('site','');
  let cityMode=false,spread=0,frameCity=0,detailZoom=0;
- const population=()=>20+towns[0].children.length+towns[1].children.length+(l.towns[2]?.workers||0)+(l.towns[3]?.workers||0);
+ const population=()=>20+s.voyage.sites[0].workers+s.voyage.sites[1].workers+towns[0].children.length+towns[1].children.length+(l.towns[2]?.workers||0)+(l.towns[3]?.workers||0);
  function census(){const label=population()+'대';if($('liveCount').textContent!==label)$('liveCount').textContent=label}
  census();
  const plant=workshops(scene,shops),deposits=resources(scene,nodes);
  const labels=[tag('ore','구리'),tag('rock','규석'),tag('shop','작업장')];
- const output=()=>researchPower(s)+extraPower(l)+power(s)+pioneers.camps.reduce((n,c)=>n+(c?.level||0)*2,0)+districtPower(towns[0])+districtPower(towns[1])+e.towns.reduce((n,t)=>n+t.level*2,0);
+ const output=()=>(s.voyage.power?12:0)+researchPower(s)+extraPower(l)+power(s)+pioneers.camps.reduce((n,c)=>n+(c?.level||0)*2,0)+districtPower(towns[0])+districtPower(towns[1])+e.towns.reduce((n,t)=>n+t.level*2,0);
  const renderBots=bodies.map(b=>({id:b.id,x:b.x,z:b.z,yaw:b.yaw}));
  let townView=false,follow=false,paused=false,history=false,chosen=[0,3],clock=0,refreshTime=0,lastWrite=0;
  let panX=3,panZ=26.5,approach=0,frameStep=0;
@@ -124,7 +128,7 @@ export function society(scene,obstacles,reset,record){
  }
  const points=sites.map(d=>d.pads.map(p=>surface(p,.35)));
 
- const speed=[1,4,10];let multiplier=0,town=0,progress=0,blend=0,move=0,decision='',open=false,dirty=true;
+ const speed=[1,4,10,20];let multiplier=0,town=0,progress=0,blend=0,move=0,decision='',open=false,dirty=true;
  let levels=s.towns.map(level),targets=s.turns.map(q=>q.target),bonus=output();
  let width=0,height=0,roomX=0,roomY=0,tip='',tipTime=0;
  const view=new T.Quaternion(),xAxis=vec(1,0,0),cameraPos=vec();
@@ -159,7 +163,7 @@ export function society(scene,obstacles,reset,record){
    return (b.goal+1)+'번 충전소'
  }
  function choose(id){
-   civilMode=peopleMode=false;cityMode=false;town=local(id);chosen[town]=id;townView=false;follow=true;history=false;
+   spaceMode=civilMode=peopleMode=false;cityMode=false;town=local(id);chosen[town]=id;townView=false;follow=true;history=false;
    dismiss();panel.scrollTop=0;tone(540);updatePanel()
  }
  function personal(){
@@ -197,9 +201,12 @@ export function society(scene,obstacles,reset,record){
  }
  function updatePanel(){
    const v=s.towns[town],q=s.turns[town],b=s.robots[q.receiver];
-   const signals=!civilMode&&!peopleMode&&!cityMode&&!townView&&!follow;
+   const signals=!spaceMode&&!civilMode&&!peopleMode&&!cityMode&&!townView&&!follow;
    $('civilTab').setAttribute('aria-pressed',String(civilMode));
-   $('civil').hidden=!civilMode;$('villageSwitch').hidden=civilMode;
+   $('civil').hidden=!civilMode;$('villageSwitch').hidden=civilMode||spaceMode;
+   $('spaceTab').setAttribute('aria-pressed',String(spaceMode));
+   $('journey').hidden=!spaceMode;
+   if(spaceMode)voyage.render(history);
    if(civilMode)board.render();
    $('socialTab').setAttribute('aria-pressed',String(peopleMode));
    $('social').hidden=!peopleMode;
@@ -253,21 +260,21 @@ export function society(scene,obstacles,reset,record){
  function dismiss(){
    panel.classList.remove('guide');$('instructions').hidden=true;decision='';$('decision').hidden=true;$('actions').hidden=false;dirty=true}
  function observe(i){
-   reset();lens.reset();dismiss();civilMode=peopleMode=false;open=true;town=i;tipTime=0;history=false;townView=false;follow=false;cityMode=true;family.reset();panel.scrollTop=0;
+   reset();lens.reset();dismiss();spaceMode=civilMode=peopleMode=false;open=true;town=i;tipTime=0;history=false;townView=false;follow=false;cityMode=true;family.reset();panel.scrollTop=0;
    panel.hidden=false;document.body.classList.add('studying');tone(630);updatePanel();
  }
  function close(){
-   lens.reset();multiplier=0;open=false;civilMode=peopleMode=false;paused=false;history=false;cityMode=false;dismiss();panel.hidden=true;document.body.classList.remove('studying');
+   lens.reset();multiplier=0;open=false;spaceMode=civilMode=peopleMode=false;paused=false;history=false;cityMode=false;dismiss();panel.hidden=true;document.body.classList.remove('studying');
    reset();persist()
  }
  function community(){
    if(!open)observe(town);
-   dismiss();civilMode=false;peopleMode=true;cityMode=townView=follow=history=false;social.reset();updatePanel()
+   dismiss();spaceMode=false;civilMode=false;peopleMode=true;cityMode=townView=follow=history=false;social.reset();updatePanel()
  }
  function civilization(fast=false){
    if(fast===true)multiplier=2;
    if(!open)observe(town);
-   dismiss();civilMode=true;peopleMode=cityMode=townView=follow=history=false;
+   dismiss();spaceMode=false;civilMode=true;peopleMode=cityMode=townView=follow=history=false;
    board.reset();map.reset();panel.scrollTop=0;updatePanel()
  }
  const availableLab=()=>l.towns.findIndex((v,i)=>v&&!s.research.towns[i].ice);
@@ -275,6 +282,13 @@ export function society(scene,obstacles,reset,record){
    civilization(fast);
    board.research(samples(s,record)?Math.max(0,availableLab()):0)
  }
+ function explore(pace){
+   if(!open)observe(town);
+   if(speed.includes(pace))multiplier=speed.indexOf(pace);
+   dismiss();spaceMode=true;civilMode=peopleMode=cityMode=townView=follow=history=false;
+   voyage.select(0)
+ }
+ $('spaceTab').onclick=explore;
  $('civilTab').onclick=civilization;
  $('socialTab').onclick=$('backSocial').onclick=community;
  function detail(page,id){
@@ -284,10 +298,10 @@ export function society(scene,obstacles,reset,record){
  $('friends').onclick=()=>detail('friends',social.best(town));
  $('annals').onclick=()=>detail('log',-1);
  $('bestFriend').onclick=()=>detail('friends',track());
- $('cityTab').onclick=()=>{dismiss();civilMode=peopleMode=false;cityMode=true;townView=false;follow=false;history=false;panel.scrollTop=0;updatePanel()};
+ $('cityTab').onclick=()=>{dismiss();spaceMode=civilMode=peopleMode=false;cityMode=true;townView=false;follow=false;history=false;panel.scrollTop=0;updatePanel()};
  $('cityHistory').onclick=()=>{history=true;panel.scrollTop=0;family.journal(town);$('chronicle').scrollTop=0;updatePanel()};
  $('journalClose').onclick=$('cityTab').onclick;
- $('townTab').onclick=()=>{dismiss();civilMode=peopleMode=false;cityMode=false;townView=true;follow=false;history=false;panel.scrollTop=0;updatePanel()};
+ $('townTab').onclick=()=>{dismiss();spaceMode=civilMode=peopleMode=false;cityMode=false;townView=true;follow=false;history=false;panel.scrollTop=0;updatePanel()};
  $('backTown').onclick=$('townTab').onclick;
  for(const id of ['archive','division'])$(id).onclick=()=>{
    history=true;panel.scrollTop=0;life[id](town);updatePanel()
@@ -301,7 +315,7 @@ export function society(scene,obstacles,reset,record){
  $('allowTrade').onclick=()=>{e.trade=!e.trade;persist();tone(490);updatePanel()};
  $('connect').onclick=()=>{$('link').onclick();updatePanel()};
  $('fleetTab').onclick=()=>choose(track());
- $('signalTab').onclick=()=>{dismiss();civilMode=peopleMode=false;cityMode=false;townView=false;follow=false;history=false;panel.scrollTop=0;tipTime=0;updatePanel()};
+ $('signalTab').onclick=()=>{dismiss();spaceMode=civilMode=peopleMode=false;cityMode=false;townView=false;follow=false;history=false;panel.scrollTop=0;tipTime=0;updatePanel()};
  $('journal').onclick=()=>{history=true;panel.scrollTop=0;updatePanel()};
  $('backFleet').onclick=()=>choose(track());
  $('signalHelp').onclick=()=>{
@@ -353,6 +367,9 @@ export function society(scene,obstacles,reset,record){
        if(completed){advance(e);city.sync()}
        const count=l.beacons,headcount=population();
        network.step();labs.step();
+       const launches=s.voyage.yard.launches;
+       trip.step();
+       if(open&&spaceMode&&launches!==s.voyage.yard.launches)tone(850);
        if(open&&civilMode&&count<6&&count!==l.beacons)tone(1280);
        if(headcount!==population()||completed)census();
        if(!completed)continue;
@@ -363,9 +380,9 @@ export function society(scene,obstacles,reset,record){
        }
        levels=s.towns.map(level);targets=s.turns.map(q=>q.target);
        const now=output();
-       if(open&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView&&now!==bonus){tone(930);message('시설 확장 완료 · 도시 전력 +'+now+' MW')}
+       if(open&&!spaceMode&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView&&now!==bonus){tone(930);message('시설 확장 완료 · 도시 전력 +'+now+' MW')}
        const last=s.towns[town].last;
-       if(open&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView&&last.manual){
+       if(open&&!spaceMode&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView&&last.manual){
          tone(last.ok?950:330);
          message(last.ok?(before<3&&s.guided>=3?'고속 충전 활성화! 부스터 충전 속도 +50%':'교신 성공! 누적 성공 '+s.guided+'회'):'교신 실패 · '+names[last.receiver]+' → '+stations[last.guess]+' 도착')
        }
@@ -378,8 +395,8 @@ export function society(scene,obstacles,reset,record){
    spread+=clamp(Math.min(1,(district.buildings.length+Number(!!district.project))/3)-spread,-dt*.55,dt*.55);
    frameCity+=clamp(Number(cityMode&&open)-frameCity,-dt*2,dt*2);
    progress=clamp(s.life.elapsed/4.8);
-   if(open&&(dirty||(follow||townView||cityMode||peopleMode||civilMode)&&!history&&refreshTime>.21)){updatePanel();refreshTime=0}
-   if(open&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView)$('clock').style.transform='scaleX('+progress+')';
+   if(open&&(dirty||(follow||townView||cityMode||peopleMode||civilMode||spaceMode)&&!history&&refreshTime>.21)){updatePanel();refreshTime=0}
+   if(open&&!spaceMode&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView)$('clock').style.transform='scaleX('+progress+')';
    const zoom=detailZoom=isOrbit()?2:mix(z,.46,smooth(0,1,blend));
    const overview=open&&civilMode&&!board.orbit&&board.focus<0;
    factories(l.time,zoom,l);art(t,zoom,s);convoys(t,zoom,l,overview,board.focus);orbit(t,zoom,l,isOrbit());
@@ -392,7 +409,7 @@ export function society(scene,obstacles,reset,record){
      r.load=b.load;r.mine=b.state==='drill'?b.mine:-1;r.work=b.work;r.cargo=b.cargo;r.light=b.light;r.energy=b.energy;r.state=b.state;r.exchange=b.exchange;
    }
    const target=peopleMode?social.camera(town):null;
-   const focus=target?target.focus:open&&!civilMode&&!peopleMode&&!cityMode&&!townView?(follow?track():s.turns[town].receiver):-1;
+   const focus=target?target.focus:open&&!spaceMode&&!civilMode&&!peopleMode&&!cityMode&&!townView?(follow?track():s.turns[town].receiver):-1;
    line.visible=open&&follow&&bodies[focus].path.length>0;
    if(line.visible)plot(bodies[focus]);
    models.update(renderBots,t,zoom,focus);stations3d(t,zoom,levels,targets,s.linked);
@@ -412,6 +429,11 @@ export function society(scene,obstacles,reset,record){
     width=vertical?0:w-r.x+5;height=vertical?h-r.y+5:0
    }
    const p=smooth(0,1,blend);
+   if(open&&spaceMode){
+     roomX=w-width;roomY=h-height;
+     voyage.camera(cam,w,h,roomX,roomY,paused||history||decision?0:frameStep,speed[multiplier]);
+     lens.apply(cam,w,h,1,frameStep,'space'+voyage.index);return
+   }
    if(open&&civilMode){
      roomX=w-width;roomY=h-height;
      map.look(cam,w,h,roomX,roomY,frameStep,p);
@@ -449,6 +471,7 @@ export function society(scene,obstacles,reset,record){
     el.style.left=x+'px';el.style.top=y+'px'
    }
    const viewing=open&&blend>.7&&Math.abs(move-town)<.15;
+   voyage.mark(cam,spaceMode&&open,w,h,roomX,roomY);
    map.mark(cam,civilMode&&open&&blend>.75,w,h,roomX,roomY);
    locationTag.hidden=true;
    if(viewing&&peopleMode){
@@ -498,7 +521,7 @@ export function society(scene,obstacles,reset,record){
      }
    }
    goalTag.hidden=true;
-   pads.forEach((el,i)=>{if(viewing&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView)put(el,points[town][i],15);else el.hidden=true});
+   pads.forEach((el,i)=>{if(viewing&&!spaceMode&&!civilMode&&!peopleMode&&!cityMode&&!follow&&!townView)put(el,points[town][i],15);else el.hidden=true});
    marker.hidden=true;
    labels.forEach(el=>el.hidden=true);
    if(viewing&&townView){
@@ -520,7 +543,7 @@ export function society(scene,obstacles,reset,record){
        const r=goalTag.getBoundingClientRect();
        if(r.left<4||r.right>roomX-4||r.bottom>roomY-4||r.top<4)goalTag.hidden=true
      }
-   }else if(viewing&&!civilMode&&!peopleMode&&!cityMode){
+   }else if(viewing&&!spaceMode&&!civilMode&&!peopleMode&&!cityMode){
      marker.classList.remove('track');
      const q=s.turns[town],b=bodies[q.receiver];
      put(marker,models.roots[q.receiver].position,b.work?47:26);
@@ -541,6 +564,7 @@ export function society(scene,obstacles,reset,record){
  }
  function pick(x,y,cam,w,h,z){
    if((z>1.15&&!open)||decision||history)return false;
+   if(open&&spaceMode)return voyage.pick(x,y);
    if(open&&civilMode)return map.pick(x,y);
    if(cityMode||!open&&z<.96){
      let near=-1,distance=cityMode?22:18;
@@ -575,5 +599,5 @@ export function society(scene,obstacles,reset,record){
  if(first)persist();
  window.addEventListener('pagehide',persist);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
- return {tick,camera,indicators,pick,close,community,civilization,research,lens,get samples(){return samples(s,record)},get accepting(){return availableLab()>=0},get zoom(){return detailZoom},get orbital(){return isOrbit()},get open(){return open},get bonus(){return bonus},get upgraded(){return s.guided>=3}}
+ return {tick,camera,indicators,pick,close,community,civilization,research,lens,explore,get stage(){return open&&spaceMode?voyage.scene:null},get samples(){return samples(s,record)},get accepting(){return availableLab()>=0},get zoom(){return detailZoom},get orbital(){return isOrbit()},get open(){return open},get bonus(){return bonus},get upgraded(){return s.guided>=3}}
 }

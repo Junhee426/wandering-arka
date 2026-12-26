@@ -3,11 +3,13 @@ import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
 import {player,relay} from './gameplay.js?v=02';
-import {society} from './living.js?v=070';
+import {society} from './living.js?v=080';
 import {plots} from './growth.js?v=070';
 import {controls} from './controls.js?v=070';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
 
+const distantSky={giant:{position:new T.Vector3(),scale:new T.Vector3()},moon:{visible:false}};
+let previousScene;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(53,1,.11,8000),canvas=$('game');
 const opts={antialias:true,powerPreference:'high-performance',alpha:false};
 const gl=canvas.getContext('webgl2',opts);
@@ -251,6 +253,7 @@ function hud(){
 }
 const axes=new T.Quaternion(),ident=new T.Quaternion(),X=vec(1,0,0),Z=vec(0,0,1);
 function camera(){
+ cam.far=8000;cam.up.copy(Y);
  const cityBlend=smooth(0,1,z),planetBlend=smooth(1,2,z),spaceBlend=smooth(2,3,z);
  const portrait=clamp((1.2-ar)/.73);
  const hFov=53+portrait*20;
@@ -292,6 +295,7 @@ function camera(){
   if(cam.position.length()<floor){cam.position.setLength(floor);cam.up.copy(Y).applyQuaternion(axes);cam.lookAt(focus)}
  }
  culture.camera(cam,W,H);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ if(culture.stage)return;
  world(t,cam,culture.zoom,robot.n);
  satellites(t,culture.orbital?0:culture.zoom,cam);
  space.update(t,cam,smooth(2,3,culture.zoom),fly);
@@ -324,7 +328,10 @@ function loop(now){
  robot.update(dt,t,smartDrive(),z);
  if(stationDist()<4.1){autoTravel=false;land()}
  travel(Math.min(.4,elapsed));city.update(t);culture.tick(Math.min(.28,elapsed),t,z);camera();hud();
- if(gl)renderer.render(scene,cam);else renderer.render(scene,cam,space,culture.zoom,t);
+ const stage=culture.stage,visibleScene=stage||scene;
+ if(visibleScene!==previousScene){renderer.invalidate?.();renderer.shadowMap.needsUpdate=true;previousScene=visibleScene}
+ if(gl)renderer.render(visibleScene,cam);
+ else renderer.render(visibleScene,cam,stage?distantSky:space,stage?2:culture.zoom,t);
  if(!frames){$('load').classList.add('out');$('load').setAttribute('aria-hidden','true')}
  frames++;if(frames>10&&frames<71)cost+=elapsed;
  if(frames===71&&cost>2.1&&scale>1){scale=Math.max(1,scale*.7);renderer.setPixelRatio(scale)}
@@ -334,3 +341,4 @@ const options=new URLSearchParams(location.search),viewName=options.get('view');
 if(viewName==='research')culture.research(options.get('speed')==='10');
 if(viewName==='community')culture.community();
 if(viewName==='civilization')culture.civilization(options.get('speed')==='10');
+if(viewName==='space')culture.explore(Number(options.get('speed')));
