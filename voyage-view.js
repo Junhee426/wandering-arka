@@ -1,10 +1,13 @@
+import {galaxy} from './galaxy.js';
+import {galaxyView} from './galaxy-view.js';
+import {unionName} from './accords.js';
 import {neighborhood} from './neighborhood.js';
-import {ores,terrains,colors as hues,facilities as localBuildings,plans,workersAt,specialties,effects,jobIndex,worldName,design} from './colonies.js';
+import {ores,terrains,colors as hues,facilities as localBuildings,plans,workersAt,specialties,effects,jobIndex,worldName,design} from './colonies.js?v=0100';
 import * as T from './three.js';
 import {starmap} from './starmap.js';
 import {shipyard} from './shipyard.js?v=090';
 import {surface} from './surfaces.js?v=090';
-import {planets,materials,fleet,hulls,facilities,buildingCosts,equipment,sum} from './voyage.js?v=090';
+import {planets,materials,fleet,hulls,facilities,buildingCosts,equipment,sum} from './voyage.js?v=0100';
 import {$} from './hud.js';
 
 const percent=x=>Math.floor(x*100)+'%';
@@ -53,7 +56,7 @@ function sceneFor(index,background){
  const sun=new T.DirectionalLight(0xfff1d8,2.35);
  sun.position.set(-6,11,6);
  scene.add(sun,new T.HemisphereLight(0xe6edff,0xa0788d,1.65));
- const view=index===0?starmap(scene):index===1?shipyard(scene):index===2?neighborhood(scene):surface(scene,index-3);
+ const view=index===9?galaxy(scene):index===0?starmap(scene):index===1?shipyard(scene):index===2?neighborhood(scene):surface(scene,index-3);
  return {scene,...view}
 }
 function flightTitle(h,t){
@@ -66,21 +69,24 @@ export function observatory(s,trip,hold,persist){
  const l=s.league,v=s.voyage;
  const {net,get,ore,totals}=trip.frontier,list=net.worlds;
  let current=0,selected=0,background,auto=false,switchAt=0,tourTime=0,cycle=0,stage,logPage=0,round=0;
- const stages=[],buttons=buttonIds.map($),pages=['localLog','pioneerLog','homeLog'].map($);
+ const stages=[],buttons=buttonIds.map($),pages=['localLog','pioneerLog','homeLog','unionLog'].map($);
  const dom=$('journey'),stats=$('cargoStats'),progress=$('spaceProgress').firstElementChild;
  const labels=Array.from({length:4},()=>{
    const el=node($('indicators'),'div');el.className='worldTag';el.hidden=true;
    return {el,name:node(el,'b'),detail:node(el,'small'),x:0,y:0,r:0}
  });
  const focus=new T.Vector3(),picker=$('worldList');
+ const map=galaxyView(s,trip,{hold:()=>{auto=false;hold(false)},select,report,preparation,obstacle});
  function show(index,id=selected){
+   if(index!==5)map.end();
    if(index===0)id=0;
-   if(index>=2&&!id)id=1;
+   if((index===2||index===3)&&!id)id=1;
    if(selected!==id)cycle=0;
    selected=id;current=index;
-   const key=index<2?index:index===3?2:3+get(id).biome;
+   const key=index===5?9:index<2?index:index===3?2:3+get(id).biome;
    stage=stages[key]??=sceneFor(key,background??=sky());
    dom.style.setProperty('--accent',id?hues[get(id).biome]:colors[index]);
+   $('galaxyMap').setAttribute('aria-pressed',String(index===5));
    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
  }
  function select(i,id=selected){
@@ -93,15 +99,17 @@ export function observatory(s,trip,hold,persist){
    hold(false)
  }
  function navigate(id){
-   if(!id)select(current===1?1:0,0);
+   if(current===5)select(5,id);
+   else if(!id)select(current===1?1:0,0);
    else select(current||2,id)
  }
- $('prevPlanet').onclick=()=>navigate((selected+list.length-1)%list.length);
- $('nextPlanet').onclick=()=>navigate((selected+1)%list.length);
+ $('prevPlanet').onclick=()=>navigate((selected+picker.length-1)%picker.length);
+ $('nextPlanet').onclick=()=>navigate((selected+1)%picker.length);
+ $('galaxyMap').onclick=()=>select(5);
  picker.onchange=()=>navigate(Number(picker.value));
- $('latestPlanet').onclick=()=>select(2,totals.front);
+ $('latestPlanet').onclick=()=>current===5?select(5,map.front):select(2,totals.front);
  buttons.forEach((b,i)=>b.onclick=()=>select(i));
- $('flightLog').onclick=()=>{logPage=selected?0:totals.ships?1:2;hold(true)};
+ $('flightLog').onclick=()=>{map.end();logPage=current===5?3:selected?0:totals.ships?1:2;hold(true)};
  pages.forEach((b,i)=>b.onclick=()=>{logPage=i;$('lab').scrollTop=0;diary()});
  $('spaceBack').onclick=()=>hold(false);
  $('spaceTrade').onclick=()=>{v.enabled=!v.enabled;persist();render(false)};
@@ -112,7 +120,8 @@ export function observatory(s,trip,hold,persist){
    render(false)
  };
  function direct(){
-   const step=round++%4;
+   const step=round++%(list.length>3?5:4);
+   if(step===4){show(5,0);return}
    if(list.length===3){
      const yard=list.slice(1).find(m=>m.project?.stage>=8);
      if(yard)show(1,yard.id);
@@ -217,7 +226,7 @@ export function observatory(s,trip,hold,persist){
    const p=f?(l.time-f.start)/(f.end-f.start):!ships.length?yard.assembling?yard.progress:sum(yard.parts)/sum(hulls[0]):lanes/3;
    if(totals.ships){
      const news=net.events[0];
-     report(mission,totals.depth+'세대 개척',1,[['우주선',ships.length+totals.ships+'척'],['정착지',count+'곳'],['화물 도착',v.arrivals+totals.deliveries+'회']],
+     report(mission,totals.depth+'세대 개척',1,[['우주선',ships.length+totals.ships+'척'],['정착지',count+'곳'],['화물 도착',v.arrivals+totals.deliveries+2*trip.frontier.diplomacy.stats.deliveries+'회']],
        warning||news?.text||info);
      return
    }
@@ -352,6 +361,7 @@ export function observatory(s,trip,hold,persist){
      const row=node(listEl,'div');node(row,'small',l);
      const val=node(row,'span',r);if(color)val.style.color=color
    }
+   if(logPage===3){map.journal(selected,listEl,line,node,clock);return}
    if(logPage===1){
      node(listEl,'h3','개척 연표 · '+clock(l.time));
      line('정착 완료',totals.settled+'곳 · '+totals.depth+'세대');
@@ -372,6 +382,8 @@ export function observatory(s,trip,hold,persist){
    }
    node(listEl,'h3','기술과 물자');
    if(m.lesson>=0)line('전수 기술',specialties[m.lesson]+' · '+(a.level>=5?effects[m.lesson]:'공방 건설 후 적용'));
+   line('계보와 연합',worldName(m.root)+'계 · '+unionName(m.alliance));
+   if(m.learned)line('공유받은 기술',specialties.filter((_,i)=>m.learned&(1<<i)).join(' · '),'#9bf5da');
    line('현지 연구',specialties[m.biome]+' · '+(a.level>=7?effects[m.biome]:'연구소 건설 후 적용'));
    line('새 항로 수출입','수출 '+m.sent+'개 · 수입 '+(m.imports+m.consumed)+'개');
    line('수입 원료',m.imports+'개 보유 · '+(m.boost?'생산 가속 '+m.boost+'초':'3개당 60초 가속'));
@@ -393,16 +405,24 @@ export function observatory(s,trip,hold,persist){
    if(log){diary();return}
    const frame=trip.frame(l.time);
    if(auto&&tourTime>=switchAt){direct();switchAt=tourTime+3.7}
+   const galaxyOpen=current===5;
+   $('galTimeline').hidden=!galaxyOpen;
+   $('spaceProgress').hidden=galaxyOpen;
+   const length=galaxyOpen?map.count:list.length;
+   if(galaxyOpen)selected=map.visibleId(selected);
+   if(picker.length>length)picker.length=length;
    const m=get(selected);
-   while(picker.options.length<list.length){
+   while(picker.options.length<length){
      const id=picker.options.length;
      node(picker,'option',worldName(id)+(id?' · '+get(id).depth+'세대':' · 모행성')).value=id
    }
    picker.value=String(selected);
    write($('focusName'),worldName(selected)+(m?' · '+m.depth+'세대':' · 모행성'));
    $('latestPlanet').disabled=!v.sites.some(a=>a.landed);
-   if(!current)overview(frame);else if(!selected)dock(frame);else district(frame,m);
+   if(galaxyOpen)map.summary(selected);
+   else if(!current)overview(frame);else if(!selected)dock(frame);else district(frame,m);
    for(const [id,flag,on,off] of [['spaceTrade',v.enabled,'교역 켬','교역 보류'],['expandToggle',net.enabled,'개척 켬','개척 보류'],['autoTour',auto,'관찰 중','자동 관찰']]){
+     $(id).disabled=map.past&&id!=='autoTour';
      $(id).setAttribute('aria-pressed',String(flag));write($(id),flag?on:off)
    }
    const ids=current===3?group():current===0?[0,1,2]:[];
@@ -418,8 +438,10 @@ export function observatory(s,trip,hold,persist){
  function camera(cam,w,h,W,H,dt,speed){
    tourTime+=dt;
    const frame=trip.frame(l.time),m=get(selected);
-   cam.clearViewOffset();stage.look(cam,W/H);
-   if(!current)stage.update(l.time,frame,tourTime);
+   cam.clearViewOffset();
+   if(current!==5)stage.look(cam,W/H);
+   if(current===5)map.draw(stage,tourTime,cam,W/H);
+   else if(!current)stage.update(l.time,frame,tourTime);
    else if(current===3)stage.update(tourTime,system());
    else if(current===1)stage.update(tourTime,m?hardware(m):frame.yard);
    else{
@@ -433,6 +455,7 @@ export function observatory(s,trip,hold,persist){
    cam.setViewOffset(w,h,(w-W)/2,(h-H)/2,w,h)
  }
  function mark(cam,visible,w,h,W,H){
+   map.place(cam,stage,w,h,W,H,visible&&current===5&&!$('spaceLive').hidden&&!$('lab').classList.contains('guide'));
    labels.forEach((label,i)=>{
      const {el}=label;
      el.hidden=!visible||!stage?.worlds||label.id===undefined;
@@ -451,6 +474,7 @@ export function observatory(s,trip,hold,persist){
    })
  }
  function pick(x,y){
+   if(current===5)return map.pick(x,y);
    if(current!==0&&current!==3)return false;
    return labels.some(({el,x:a,y:b,r,id},i)=>{
      if(el.hidden)return false;
@@ -461,5 +485,7 @@ export function observatory(s,trip,hold,persist){
      return true
    })
  }
- return {select,camera,mark,pick,render,get index(){return current+'-'+selected},get scene(){return stage?.scene}}
+ return {select,camera,mark,pick,render,advance:map.advance,rotate:map.rotate,resetView:map.resetView,
+   get galactic(){return current===5},get browsing(){return current===5&&map.past},
+   get index(){return current===5?'galaxy':current+'-'+selected},get scene(){return stage?.scene}}
 }

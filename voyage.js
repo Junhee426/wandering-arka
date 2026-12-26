@@ -1,4 +1,4 @@
-import {colonies} from './colonies.js';
+import {colonies,knows} from './colonies.js?v=0100';
 // One second of logistics is ten ordinary robot steps. New contracts never
 // advance on wall time. The ship holds the only copy of freight in transit.
 import {goods} from './league.js?v=070';
@@ -144,7 +144,7 @@ export function expedition(s){
    if(b[k]<ore||b[kit]<parts)return;
    spend(j,k,ore);spend(j,kit,parts);a.project={stage:a.level,start:v.last}
  }
- function drillSpeed(a,i){return 18-3*i+4*a.workers+4*Number(a.level>0)+(a.boost?14:0)}
+ function drillSpeed(a,i){return 18-3*i+4*a.workers+4*Number(a.level>0)+(a.boost?14:0)+(knows(frontier.get(i+1),5)?8:0)}
  function arrive(h){
    const f=h.flight;
    if(!f||f.end>v.last)return;

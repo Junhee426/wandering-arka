@@ -138,6 +138,7 @@ test('v0.8 scouts bootstrap an independent frontier, survive reloads and trade a
   until(g,()=>g.frontier.totals.depth>=4,1250);
   assert.equal(g.v.arrivals,0);
   assert.equal(g.frontier.totals.deliveries,0);
+  assert.equal(g.net.accords.routes.length,0,'a trade hold also covers cross-lineage contracts');
   assert.equal(g.v.yard.built,2,'the Arka freighter cannot be made without imports');
   assert.equal(new Set(g.worlds.slice(1).map(m=>m.biome)).size,6);
   for(const m of g.worlds.slice(1,3)){
@@ -155,14 +156,18 @@ test('v0.8 scouts bootstrap an independent frontier, survive reloads and trade a
     const h=m.ship,f=h.flight;
     return {to:h.at===m.id?m.parent:m.id,amount:f.qty,end:f.start+h.travel}
   });
+  const swaps=g.net.accords.routes.filter(r=>r.flight).map(({a,b,flight})=>({a,b,end:flight.end}));
   g=reload(g);
-  const latest=Math.max(...pending.map(f=>f.end));
+  const latest=Math.max(...pending.map(f=>f.end),...swaps.map(f=>f.end));
   while(g.v.last<latest+20){
     g.second();audit(g);
     const arrived=pending.filter(f=>f.end<=g.v.last);
+    const exchanged=swaps.filter(f=>f.end<=g.v.last);
     assert.equal(g.frontier.totals.deliveries,arrived.length);
+    assert.equal(g.frontier.diplomacy.stats.deliveries,exchanged.length);
     for(const m of g.worlds.slice(1)){
-      assert.equal(m.imports+m.consumed,total(arrived,f=>f.to===m.id?f.amount:0))
+      const bilateral=3*exchanged.filter(f=>f.a===m.id||f.b===m.id).length;
+      assert.equal(m.imports+m.consumed,bilateral+total(arrived,f=>f.to===m.id?f.amount:0))
     }
   }
   g=reload(g);

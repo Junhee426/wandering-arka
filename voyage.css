@@ -89,3 +89,44 @@
   #lab #cargoStats div:has(~:nth-child(4)),#lab #cargoStats div:nth-child(n+4){flex-direction:column;align-items:center;gap:0}
   #lab #cargoStats:has(>:nth-child(4)) div{flex-direction:column;align-items:center;gap:0}
 }
+
+/* Galaxy layers float above the chart. The scrubber stays in the thumb zone. */
+#galaxyLayers{position:absolute;display:flex;top:var(--top);transform:translateX(-50%);padding:4px;gap:2px;align-items:center;background:#08172ce6;border-color:#a2dafe42;pointer-events:auto}
+#galaxyLayers button{height:32px;font-size:13px;padding:0 14px;border-radius:19px;gap:6px;color:#deebfb;font-weight:640;--lineColor:#65e8da}
+#galaxyLayers button[data-layer=trade]{--lineColor:#ffc364}
+#galaxyLayers button[data-layer=union]{--lineColor:#c6a1ff}
+#galaxyLayers button[aria-pressed=true]{background:#2d4766;color:#fff;box-shadow:inset 0 0 0 1px #b3deff40}
+#galaxyLayers i{width:14px;height:2px;background:var(--lineColor);box-shadow:0 0 6px var(--lineColor);border-radius:3px}
+#galaxyLayers [data-layer=union] i{width:10px;height:10px;border:2px solid var(--lineColor);border-radius:50%;background:transparent}
+.galaxyTag{position:absolute;transform:translate(-50%,-50%);font-size:12px;white-space:nowrap;border-radius:7px;padding:2px 5px;background:#061023cf;font-weight:650;letter-spacing:-.03em;text-shadow:0 0 4px #061023}
+.galaxyTag.primary{font-size:13px;background:#112841ee;box-shadow:0 0 0 1px #c4eaff7a}
+#lab #viewSelect #galaxyMap{flex:1.06}
+#lab #viewSelect #galaxyMap:not([aria-pressed=true]){color:#a4fcdb;border-color:#67d7c885}
+#lab #viewSelect #galaxyMap:before{content:'';border:1px solid currentColor;width:12px;height:7px;transform:rotate(-32deg);border-radius:100%;background:radial-gradient(circle,currentColor 0 1.8px,transparent 2px)}
+#lab #galTimeline{display:flex;align-items:center;gap:8px;margin:4px 0 9px;color:#bbd7f2;font-size:13px}
+#lab #galTimeline button{border-radius:10px;min-height:30px;padding:0 9px;font-size:13px}
+#lab #galTimeline #galPlay{width:34px;font-size:19px;color:#e4f0fc}
+#lab #galTimeline [aria-pressed=true]{color:#80ffdb;border-color:#57daa56e;background:#6dffcd12}
+#lab #galTimeline [aria-pressed=true]:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+#lab #galSeek{flex:1;min-width:52px;max-width:100%;height:29px;touch-action:none;accent-color:var(--accent);margin:0;cursor:pointer}
+#lab #galTime{letter-spacing:0}
+#lab #tripRecords button{color:#acf5e9;border-radius:10px}
+#lab button:disabled{opacity:.54}
+#lab #missionLine strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lab #missionLine b{white-space:nowrap}
+#lab #logPages button{font-size:12px}
+#lab #galTimeline:not([hidden])~#flightNews{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:360px),(orientation:landscape) and (max-width:850px){
+ #galaxyLayers button{padding:0 10px;font-size:12px;gap:5px}
+ #lab #viewSelect #galaxyMap:before{display:none}
+ #lab #galTimeline{margin:2px 0 4px}
+ #lab #logPages{gap:3px}
+ #lab #logPages button{letter-spacing:-.06em}
+}
+@media(max-height:660px){
+ #lab #galTimeline button{min-height:26px}
+ #lab #galTimeline{margin:2px 0 4px}
+ #lab #galSeek{height:26px}
+ #galaxyLayers{top:max(5px,env(safe-area-inset-top))}
+ #galaxyLayers button{height:28px}
+}

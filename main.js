@@ -3,7 +3,7 @@ import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
 import {player,relay} from './gameplay.js?v=02';
-import {society} from './living.js?v=090';
+import {society} from './living.js?v=0100';
 import {plots} from './growth.js?v=070';
 import {controls} from './controls.js?v=070';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
@@ -66,7 +66,7 @@ function zoomTo(v,stationary=false,anchor){
  if(goal>.5)robot.v.multiplyScalar(.65);
 }
 function pan(dx,dy){
- if(culture.open)return culture.lens.pan(dx,dy);
+ if(culture.open)return culture.pan(dx,dy);
  if(z<.54){
   robot.yaw-=dx*.005;robot.tilt=clamp(robot.tilt+dy*.004,-.24,.65);
  }else if(z<1.5){
@@ -341,4 +341,4 @@ const options=new URLSearchParams(location.search),viewName=options.get('view');
 if(viewName==='research')culture.research(options.get('speed')==='10');
 if(viewName==='community')culture.community();
 if(viewName==='civilization')culture.civilization(options.get('speed')==='10');
-if(viewName==='space'||viewName==='frontier')culture.explore(Number(options.get('speed')),viewName==='frontier');
+if(['space','frontier','galaxy'].includes(viewName))culture.explore(Number(options.get('speed')),viewName);

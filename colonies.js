@@ -1,3 +1,4 @@
+import {accords,validAccords} from './accords.js';
 // Each family link has one physical vessel. Its founding flight carries a
 // newly assembled rover, then the same hull hauls ore in both directions.
 // Roots use the existing voyage stores, never a copy of the starting cargo.
@@ -20,7 +21,7 @@ const rnd=n=>(Math.imul(n,1664525)+1013904223)>>>0;
 const nat=x=>Number.isSafeInteger(x)&&x>=0;
 export const jobIndex=m=>m.level<8?m.level:8+m.children.length;
 export const design=m=>(m.biome+(m.children.length?1:0))%3;
-const knows=(m,k)=>m.level>=7&&m.biome===k||m.level>=5&&m.lesson===k;
+export const knows=(m,k)=>m.level>=7&&m.biome===k||m.level>=5&&m.lesson===k||!!(m.learned&(1<<k));
 const world=(id,parent,biome,seed,richness=100)=>({
  id,parent:parent?.id||0,depth:1+(parent?.depth||0),lesson:parent?.biome??-1,biome,seed,richness,
  children:[],level:0,survey:0,ore:0,mined:0,drill:0,forged:0,parts:0,press:0,project:null,ready:0,
@@ -89,6 +90,9 @@ export function consistent(net,v){
    if(m.forged!==m.parts+cost(m,1))return false;
    sent+=m.sent;received+=m.imports+m.consumed
  }
+ if(!validAccords(net,v))return false;
+ // Each simultaneous barter holds two lots, released together upon docking.
+ for(const route of net.accords?.routes??[])if(route.flight)traveling+=6;
  return sent===traveling+received
 }
 export function colonies(s,spend){
@@ -106,10 +110,30 @@ export function colonies(s,spend){
    net.events.unshift({time:v.last,text:worldName(m.id)+' · '+event});
    if(net.events.length>55)net.events.pop()
  };
+ const diplomacy=accords(net,v,ore,debit,log);
+ // For legacy worlds the earliest known state is the migration snapshot.
+ // Only new milestones get exact timestamps. Keep this separate from the
+ // rolling event journal so a whole expansion can be replayed after reload.
+ function record(m){
+   const a=root(m);
+   m.discovered??=v.last;
+   const h=a?v.ships.find(h=>h.id<2&&h.target===m.id):m.ship;
+   if(h?.flight){
+     if(!h.flight.qty){
+       m.departure??=h.flight.start;
+       m.eta??=h.flight.end??h.flight.start+h.travel
+     }else m.goodsAt??=v.last
+   }
+   if(a?a.landed:m.ship.flight?.qty!==0)m.landing??=v.last;
+   if((a?.level??m.level)>=3)m.settled??=v.last;
+   if(m.level===8)m.yardAt??=v.last;
+   if(a?v.routes[0][m.id]:m.ship.trips)m.firstTrade??=v.last
+ }
  function launch(m){
    const pick=prospect(m,list,rnd(net.seed+m.seed+list.length));
    const child=world(list.length,m,pick.k,pick.seed,pick.richness);
    const travel=Math.ceil(pick.distance*(knows(m,1) ? .78 : 1));
+   child.guidance=knows(m,3);child.discovered=v.last;child.departure=v.last;child.eta=v.last+travel;
    child.ship={design:design(m),travel,at:m.id,flight:{start:v.last,qty:0},trips:0,ready:0};
    m.children.push(child.id);list.push(child);m.project=null;m.ready=0;
    log(m,m.children.length+'호 출항 → '+worldName(child.id)+' · '+terrains[child.biome])
@@ -118,7 +142,11 @@ export function colonies(s,spend){
    const h=m.ship,f=h.flight;
    if(!f||v.last<f.start+h.travel)return;
    const to=h.at===m.id?m.parent:m.id;
-   h.flight=null;h.at=to;h.ready=v.last+14;
+   h.flight=null;h.at=to;
+   // Previously built freighters also benefit from a partner's technology.
+   // Refit only in port. Never recalculate an in-progress flight.
+   const dock=list[to];
+   h.ready=v.last+14-2*Number(knows(dock,0))-2*Number(knows(dock,2))-2*Number(knows(dock,4));
    if(!f.qty){log(m,worldName(m.parent)+' 개척선 착륙');return}
    list[to].imports+=f.qty;h.trips++;
    if(h.trips<=2)log(list[to],worldName(to===m.id?m.parent:m.id)+' 화물 '+f.qty+'개 도착')
@@ -128,12 +156,16 @@ export function colonies(s,spend){
    if(!v.enabled||h.flight||h.ready>v.last||m.level<2)return;
    const from=list[h.at],to=from===m?list[m.parent]:m;
    if(to.imports>=9||ore(from)<19)return;
+   if(!h.refit&&((from.learned|to.learned)&2)){
+     h.travel=Math.max(20,Math.ceil(h.travel*.85));h.refit=true
+   }
+   m.goodsAt??=v.last;
    debit(from,3);from.sent+=3;h.flight={start:v.last,qty:3}
  }
  function mine(m){
    if(m.ship.flight?.qty===0)return;
    if(m.survey<100){
-     m.survey=Math.min(100,m.survey+(m.lesson===3?8:5));
+     m.survey=Math.min(100,m.survey+(m.lesson===3||m.guidance?8:5));
      if(m.survey===100)log(m,ores[m.biome]+' 발견 · 채취 시작');
      return
    }
@@ -188,7 +220,7 @@ export function colonies(s,spend){
    for(let i=3;i<list.length;i++)arrive(list[i]);
    for(let i=1;i<list.length;i++){
      const m=list[i];
-     grow(m);
+     grow(m);record(m);
      if(m.ready)waiting.push(m);
      if(i>=3&&m.level<8)busy++
    }
@@ -197,6 +229,8 @@ export function colonies(s,spend){
      waiting.sort((a,b)=>a.ready-b.ready||a.id-b.id);
      for(const m of waiting.slice(0,6-busy))launch(m)
    }
+   if(v.routes[1][2]||v.ships[2]?.flight?.from)net.direct??=v.last;
+   diplomacy.step();
    count()
  }
  const totals={};
@@ -218,6 +252,8 @@ export function colonies(s,spend){
  for(const m of list.slice(1,3)){
    if(root(m).level===4)m.level=Math.max(m.level,4)
  }
+ if(v.routes[1][2]||v.ships[2]?.flight?.from)net.direct??=v.last;
+ for(let i=1;i<list.length;i++)record(list[i]);
  count();
- return {net,get,ore,step,totals}
+ return {net,get,ore,step,totals,diplomacy}
 }
