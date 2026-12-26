@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#080f22">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Wandering World · 아르카 · 교역과 궤도 문명 v0.6.0</title>
+<title>Wandering World · 아르카 · 발견과 전수 v0.7.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235fefd5'/%3E%3Ccircle cx='20' cy='20' r='12' fill='%23172535'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./design.css?v=02">
 <link rel="stylesheet" href="./living.css?v=060">
-<link rel="stylesheet" href="./exchange.css">
+<link rel="stylesheet" href="./exchange.css?v=070">
 </head>
 <body data-mode="0">
 <canvas id="game" aria-label="아르카 3D 게임 화면"></canvas>
@@ -32,9 +32,12 @@
 </div>
 <div id="indicators"></div>
 <section id="lab" aria-label="로봇 관찰실" hidden>
-  <header><h2><span class="spectrum"><i></i><i></i><i></i></span>관찰실 <small>v0.6.0</small></h2><button id="signalHelp" aria-label="로봇 관찰 도움말">?</button><button id="pause" aria-label="시간 정지" aria-pressed="false">Ⅱ</button><button id="pace" aria-label="관찰 배속 변경">1×</button><button id="labClose" aria-label="관찰 마치기" data-icon="close"></button></header>
+  <header><h2><span class="spectrum"><i></i><i></i><i></i></span>관찰실 <small>v0.7.0</small></h2><button id="observerHome" aria-label="관찰 시점 복귀"></button><button id="observerFold" aria-label="관찰창 접기" aria-expanded="true"></button><button id="signalHelp" aria-label="로봇 관찰 도움말">?</button><button id="pause" aria-label="시간 정지" aria-pressed="false">Ⅱ</button><button id="pace" aria-label="관찰 배속 변경">1×</button><button id="labClose" aria-label="관찰 마치기" data-icon="close"></button></header>
   <div id="instructions" hidden>
     <p><strong>문명 관찰</strong>1×를 두 번 누르면 10배속입니다. 문명에서 마을을 누르면 현지 모습과 산업을 볼 수 있어요. 개척 전인 마을을 누르면 해당 개척단을 따라갑니다.</p>
+    <p><strong>자유롭게 관찰하기</strong>게임 화면을 두 손가락으로 확대하거나 한 손가락으로 움직이세요. 조준점으로 시점을 되돌리고 아래 화살표로 관찰창을 접습니다. 접어도 배속과 일시정지를 바꿀 수 있어요.</p>
+    <p><strong>마을 연구</strong>공장이 생기면 여분의 특산품 1개로 실험합니다. 연구할 분야를 누르면 가능한 순간부터 우선하며, 같은 버튼을 다시 누르면 자동으로 돌아가요. 다른 연구로 옮겨도 기존 진도와 재료는 유지됩니다.</p>
+    <p><strong>발견과 전수</strong>마을 특화 분야는 이웃 기술 1종을 연구하면 2단계, 2종과 중계기 1기를 갖추면 3단계까지 발전합니다. 기억 도서관에 쌓인 설계는 다음 세대에게 전해집니다. 우주에서 얼음 위성을 왕복하면 선택한 마을에 표본 1개를 전달할 수 있어요.</p>
     <p><strong>네 곳의 서로 다른 산업</strong>본마을은 납품 실적에 따라 합금과 회로를 생산합니다. 개척 마을은 입지와 수요에 따라 전력셀이나 렌즈를 생산하며 현지에서 일꾼을 최대 세 대까지 제작합니다.</p>
     <p><strong>화물선과 기술 교류</strong>마을들은 특산품을 2개씩 주고받아요. 운항을 보류해도 이미 출발한 짐은 도착합니다. 연구소가 있으면 같은 상대와 두 번 거래할 때 상대의 기술을 배웁니다. 마을을 누르고 기술을 열면 배운 효과와 다음에 필요한 물자가 보여요.</p>
     <p><strong>궤도 진출</strong>기술 네 가지와 자재를 모아 하늘항을 가동합니다. 네 마을이 모두 부품을 납품할 때마다 중계기 한 기를 띄웁니다. 여섯 기가 되면 정비를 이어갑니다. 문명 탭의 궤도망에서 확인하세요.</p>
@@ -63,14 +66,25 @@
       <div id="eraScale" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <div id="portList"></div>
       <p id="flightHint"></p>
-      <div class="cActions"><button id="orbitalMap"></button><button id="routeJournal">교역 일지</button><button id="routesEnabled"></button></div>
+      <div class="cActions four"><button id="labMap">연구실</button><button id="orbitalMap"></button><button id="routeJournal">교역 일지</button><button id="routesEnabled"></button></div>
     </section>
     <section id="civilTown" hidden>
       <div class="cLine"><button id="prevPort" aria-label="이전 마을">‹</button><strong id="portName"></strong><button id="nextPort" aria-label="다음 마을">›</button></div>
       <div id="industryName"></div>
       <div id="warehouses" aria-label="품목별 재고"></div>
       <div class="cProject"><b id="currentProject"></b><div><i id="projectBar"></i></div><small id="projectNeed"></small></div>
-      <div class="cActions"><button id="mapBack">‹ 전체 지도</button><button id="workshopTech"></button><button id="portToggle"></button></div>
+      <div class="cActions four"><button id="mapBack">‹ 지도</button><button id="labTown">연구실</button><button id="workshopTech"></button><button id="portToggle"></button></div>
+    </section>
+    <section id="science" hidden>
+      <div class="cLine"><button id="labBack">‹ 문명</button><strong id="labName"></strong><div><button id="prevLab" aria-label="이전 연구실">‹</button><button id="nextLab" aria-label="다음 연구실">›</button></div></div>
+      <div id="experiment">
+        <div class="cLine"><b id="trialTitle"></b><span id="trialEffect"></span></div>
+        <div id="trialMeter"><i id="trialBar"></i></div>
+        <div id="trialHint"></div>
+      </div>
+      <div id="paths" aria-label="우선 연구 분야 선택"></div>
+      <div id="labTip"></div>
+      <div id="labActions"><button id="labLog">연구 기록</button><button id="giveIce"></button></div>
     </section>
     <section id="orbital" hidden>
       <div class="cLine"><button id="orbitBack">‹ 문명</button><strong id="orbitName"></strong><b id="orbitCount"></b></div>
@@ -174,6 +188,6 @@
 </dialog>
 <div id="load"><div class="orb"></div><strong>WANDERING WORLD</strong><span id="loading">아르카에 착륙 중</span></div>
 <script type="module">
-import('./main.js?v=060').catch(e=>{ console.error(e); document.getElementById('loading').textContent='3D 화면을 열 수 없어요. Safari에서 새로고침해 주세요.'; });
+import('./main.js?v=070').catch(e=>{ console.error(e); document.getElementById('loading').textContent='3D 화면을 열 수 없어요. Safari에서 새로고침해 주세요.'; });
 </script>
 </body></html>

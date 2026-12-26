@@ -3,9 +3,9 @@ import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
 import {player,relay} from './gameplay.js?v=02';
-import {society} from './living.js?v=060';
-import {plots} from './growth.js';
-import {controls} from './controls.js';
+import {society} from './living.js?v=070';
+import {plots} from './growth.js?v=070';
+import {controls} from './controls.js?v=070';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
 
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(53,1,.11,8000),canvas=$('game');
@@ -51,8 +51,8 @@ let inGame=true;
 const station=pos(21,2,5.1),step=pos(21,2,1.1),spot={x:-37,z:78};
 const signalPos=pos(spot.x,spot.z,Math.max(.2,ground(spot.x,spot.z))+4),homepos=pos(14,-15,13);
 const nav=['bot','city','globe','orbit'].map((name,i)=>button($('dock'),icon(name)+'<span>'+['로봇','도시','행성','우주'][i]+'</span>',()=>zoomTo(i,true),'',['로봇 시점','도시 시점','행성 시점','우주 시점'][i]));
-function zoomTo(v,stationary=false){
- if(culture.open)return;
+function zoomTo(v,stationary=false,anchor){
+ if(culture.open)return stationary?undefined:culture.lens.zoomTo(v,anchor);
  goal=clamp(v,0,3);changing=stationary;
  if(stationary){
   tone(390+v*65);
@@ -64,7 +64,7 @@ function zoomTo(v,stationary=false){
  if(goal>.5)robot.v.multiplyScalar(.65);
 }
 function pan(dx,dy){
- if(culture.open)return;
+ if(culture.open)return culture.lens.pan(dx,dy);
  if(z<.54){
   robot.yaw-=dx*.005;robot.tilt=clamp(robot.tilt+dy*.004,-.24,.65);
  }else if(z<1.5){
@@ -110,9 +110,9 @@ function tap(x,y){
   if(Math.hypot(x-W*(q.x+1)/2,y-H*(1-q.y)/2)<Math.max(36,H*.13))flight()
  }
 }
-const ctl=controls({zoomTo,getZoom:()=>goal,pan,scan,boost,pause,tap});
+const ctl=controls({zoomTo,getZoom:()=>culture.open?culture.lens.zoom:goal,isObserving:()=>culture.open,pan,scan,boost,pause,tap});
 let autoTravel=false;
-const culture=society(scene,obstacles,()=>{ctl.reset();autoTravel=false});
+const culture=society(scene,obstacles,()=>{ctl.reset();autoTravel=false},record);
 const preview=new T.Group();scene.add(preview);
 const hologram=new T.MeshBasicMaterial({color:0x51ffd0,opacity:.5,transparent:true,depthWrite:false});
 const wire=new T.LineBasicMaterial({color:0xc5fff0,transparent:true,opacity:.95});
@@ -158,7 +158,10 @@ function buildUI(){
   button(tray,icon('ok'),finishBuild,'yes','건설 확정');return
  }
  if(mode===2)mainAction=button($('prompt'),record.signal?icon('orbit')+'항로 보기':icon('scan')+'신호 조사',record.signal?()=>zoomTo(3,true):signal,'cta');
- if(mode===3)mainAction=button($('prompt'),icon('ship')+'탐사 출발',flight,'cta');
+ if(mode===3){
+  if(!phase&&culture.samples&&culture.accepting)button($('prompt'),icon('crystal')+'표본 연구',()=>culture.research(),'cta sample');
+  mainAction=button($('prompt'),icon('ship')+'탐사 출발',flight,'cta')
+ }
 }
 function signal(){
  if(record.signal){zoomTo(3,true);return}
@@ -213,7 +216,7 @@ function refresh(){
    pins.push({el:mark(record.signal?'발신지 확인':'<span class="gem"></span>미확인 신호',signal,'tag line'),v:signalPos,off:-17});
   }
  }else{
-  status=icon('orbit')+'항로 설정 <span class="teal">'+icon('crystal')+record.samples+'</span>';
+  status=icon('orbit')+'항로 설정 <span class="teal">'+icon('crystal')+'<span id="sampleCount">'+culture.samples+'</span></span>';
   pins.push({el:mark('아르카',()=>zoomTo(2,true)),v:vec(0,-187,0),off:18});
   pins.push({el:mark('얼음 위성',flight,'tag active'),v:vec(1870,671,-150),off:-10})
  }
@@ -240,6 +243,7 @@ function hud(){
  }
  for(const p of pins)put(p.el,p.v,p.off||0,mode===2);
  if(mode===3&&mainAction){
+  if($('sampleCount').textContent!==String(culture.samples)||!!$('prompt').querySelector('.sample')!==Boolean(!phase&&culture.samples&&culture.accepting))refresh();
   let s=phase===0?'탐사 출발':phase===2?'채취 후 귀환':(phase===1?'항해 중 ':'귀환 중 ')+Math.round(trip*100)+'%';
   if(mainAction.textContent!==s)mainAction.innerHTML=icon('ship')+s;
   mainAction.disabled=phase===1||phase===3
@@ -288,7 +292,9 @@ function camera(){
   if(cam.position.length()<floor){cam.position.setLength(floor);cam.up.copy(Y).applyQuaternion(axes);cam.lookAt(focus)}
  }
  culture.camera(cam,W,H);cam.updateProjectionMatrix();cam.updateMatrixWorld();
- world(t,cam,culture.orbital?2:z,robot.n);satellites(t,culture.orbital?0:z,cam);space.update(t,cam,culture.orbital?0:spaceBlend,fly);
+ world(t,cam,culture.zoom,robot.n);
+ satellites(t,culture.orbital?0:culture.zoom,cam);
+ space.update(t,cam,smooth(2,3,culture.zoom),fly);
 }
 function smartDrive(){
  if(culture.open)return [0,0];
@@ -318,12 +324,13 @@ function loop(now){
  robot.update(dt,t,smartDrive(),z);
  if(stationDist()<4.1){autoTravel=false;land()}
  travel(Math.min(.4,elapsed));city.update(t);culture.tick(Math.min(.28,elapsed),t,z);camera();hud();
- if(gl)renderer.render(scene,cam);else renderer.render(scene,cam,space,culture.orbital?2:z,t);
+ if(gl)renderer.render(scene,cam);else renderer.render(scene,cam,space,culture.zoom,t);
  if(!frames){$('load').classList.add('out');$('load').setAttribute('aria-hidden','true')}
  frames++;if(frames>10&&frames<71)cost+=elapsed;
  if(frames===71&&cost>2.1&&scale>1){scale=Math.max(1,scale*.7);renderer.setPixelRatio(scale)}
 }
 mapDraw();renderer.setAnimationLoop(loop);
 const options=new URLSearchParams(location.search),viewName=options.get('view');
+if(viewName==='research')culture.research(options.get('speed')==='10');
 if(viewName==='community')culture.community();
 if(viewName==='civilization')culture.civilization(options.get('speed')==='10');

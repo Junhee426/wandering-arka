@@ -1,11 +1,35 @@
 import * as T from './three.js';
 import {pos,up,ground,vec,Y} from './world.js?v=05';
-import {colors,townName} from './league.js';
+import {colors,townName} from './league.js?v=070';
 import {port} from './freight.js';
+import {plots} from './growth.js?v=070';
+import {lots} from './precinct.js';
+import {shops} from './valley.js';
 
 const sites=[[13.8,41,11.3,-1.42],[4.75,47.8,8.4,-2.92],[-31,6.8,1.7,.2],[-41,9,4.4,2.3]];
+
+// Approach each deck from downhill, between lots so even a fully grown
+// observation tower on the next terrace cannot cover the instruments.
+const libraryYaw=[[-2.2,-2.2,-2.4,-2.36,-2,-2.32,-2.84,-2.2],
+                  [2.2,2.2,2.2,2.48,2.2,2.2,2.2,2.2]];
+const labYaw=[-1.9,-2.18,1.67,.86];
+function researchView(i,t,growth){
+  if(i<2){
+    const district=growth?.[i],project=district?.project;
+    const school=district?.buildings.find(b=>b.type==='school')||
+      (project?.type==='school'?project:null);
+    const site=school||district?.buildings.find(b=>b.type==='fab');
+    const [x,z]=site?plots[i][site.slot]:shops[i];
+    return [x,z,ground(x,z)+(school?3.64:2.12),site?libraryYaw[i][site.slot]:.47,school?7.6:9.4]
+  }
+  const lab=t.level>=2||t.level===1&&t.project;
+  const [x,z]=t.level||t.project?lots[t.plot][lab?1:0]:port(i,t);
+  // The western laboratory rises from a submerged plot on caissons.
+  const y=Math.max(.16,ground(x,z)+1.09)+(lab?2.24:1.27);
+  return [x,z,y,labYaw[t.plot],lab?6.9:9.4]
+}
 // Distances are scaled to the part of the canvas left free by the mobile panel.
-export function atlas(l,board,labels){
+export function atlas(l,board,labels,s){
  const X=vec(1,0,0),rot=new T.Quaternion(),aim=new T.Quaternion(),tilt=new T.Quaternion();
  const eye=vec();
  let valid=false,orbital=false;
@@ -18,7 +42,10 @@ export function atlas(l,board,labels){
      distance=237/Math.sin(Math.atan(Math.tan(53*Math.PI/360)*Math.min(W,H)/h))
    }else{
      let x,z,y,yaw=0,pitch=-1.12,size;
-     if(focus>=2){
+     if(board.science&&focus>=0&&l.towns[focus]){
+       [x,z,y,yaw,size]=researchView(focus,l.towns[focus],s?.industry?.growth);
+       pitch=-.63
+     }else if(focus>=2){
        [x,z,y,yaw]=sites[l.towns[focus].plot];size=16.5;
        if(l.towns[focus].plot===3)pitch=-.99
      }else if(focus>=0){

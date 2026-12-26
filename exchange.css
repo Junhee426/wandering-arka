@@ -74,3 +74,88 @@
  #civil .cActions button{font-size:12px}
  #orbitParts>div{padding:7px 5px;font-size:12px}
 }
+
+/* The same controls stay in reach with the observation panel folded. */
+#lab{container-type:inline-size}
+#lab header{gap:3px}
+#lab header h2{font-size:15px;overflow:hidden;min-width:0}
+#lab header h2 :is(.spectrum,small){display:none}
+#lab header :is(#observerHome,#observerFold,#pause,#signalHelp,#pace,#labClose){
+  flex:none;width:36px;min-height:38px;padding:0;border-radius:13px
+}
+#lab header #pace{width:44px}
+#lab #observerHome{color:#bde7ff}
+#lab #observerFold{color:var(--mint);background:#63ffdb11;border-color:#63ffdb40}
+#lab :is(#observerHome,#observerFold) svg{width:21px;height:21px}
+#lab:is(.guide,.survey) #observerFold,#lab:has(#pace:disabled) #observerFold{display:none}
+@container (min-width:311px){
+  #lab header h2 .spectrum{display:inline-flex}
+  #lab header h2{gap:3px}
+  #lab header{gap:4px}
+}
+@container (min-width:338px){
+  #lab header :is(#observerHome,#observerFold,#pause,#signalHelp,#labClose){width:40px;min-height:40px}
+  #lab header #pace{min-height:40px}
+  #lab header h2{font-size:16px}
+}
+@container (min-width:379px){
+  #lab header h2 small{display:inline}
+}
+@container (max-width:284px){
+  #lab:not(.observerFolded) header h2{display:none}
+}
+#lab.observerFolded{
+  top:auto;left:50%;right:auto;bottom:var(--bot);transform:translateX(-50%);
+  width:min(314px,calc(100% - var(--l) - var(--r)));padding:6px 8px;
+  border-radius:21px;overflow:hidden
+}
+#lab.observerFolded>:not(header),#lab.observerFolded #signalHelp{display:none!important}
+#lab.observerFolded header{position:static;box-shadow:none;background:none;gap:4px}
+#lab.observerFolded header :is(#observerHome,#observerFold,#pause,#pace,#labClose){min-height:41px;min-width:40px}
+#lab.observerFolded #observerFold svg{transform:rotate(180deg)}
+
+/* Research desk */
+#civil .four{grid-template-columns:.97fr 1.07fr 1fr 1fr;gap:5px}
+#civil #labTown{color:#9dffe3;border-color:#79ffcc55}
+#science .cLine>div{display:flex;gap:5px}
+#science #labBack{background:none;border:0;padding-left:2px}
+#science :is(#prevLab,#nextLab){min-width:37px;font-size:20px}
+#experiment{border-radius:13px;margin:7px 0;padding:11px 13px;background:linear-gradient(105deg,#21425d,#122942);box-shadow:inset 0 0 0 1px #a2dfff21}
+#trialTitle{font-size:16px;letter-spacing:-.03em}
+#trialEffect{font-size:13px;color:var(--dye);font-weight:650}
+#trialMeter{height:5px;background:#0a1f30;border-radius:4px;overflow:hidden;margin:9px 0 7px}
+#trialBar{display:block;background:var(--dye);height:100%;transition:width .2s}
+#trialHint,#labTip{color:#c9e2f5;font-size:13px;line-height:1.4;word-break:keep-all}
+#paths{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#science #paths button{flex-direction:column;gap:3px;padding:7px 0;border-radius:12px;border-color:#87bfeb33;color:#dceffe;background:#152d43}
+#science #paths .active{box-shadow:inset 0 -3px var(--dye)}
+#science #paths button[aria-pressed=true]{background:#20435a;border-color:var(--dye);color:var(--dye)}
+#paths span{display:flex;gap:4px;align-items:center}
+#paths small{font-weight:500}
+#science #paths svg{width:18px;height:18px}
+#science #paths button:disabled{opacity:1;background:#101f32}
+#labTip{text-align:center;font-size:12px;margin:9px 0}
+#labActions{display:grid;grid-template-columns:1fr 1.9fr;gap:7px}
+#labActions button{font-size:13px;padding-inline:3px}
+#lab #giveIce{background:#99f6ea;color:#062936;border-color:transparent}
+#lab #giveIce:disabled{opacity:1;background:#153048;color:#a7cfe5}
+#prompt:has(.sample){width:max-content}
+#prompt .sample{color:#dbfaff;background:#142d47eb;border:1px solid #7adfff99}
+@media(orientation:landscape) and (max-width:1080px){
+ #prompt:has(.sample){flex-direction:column;align-items:flex-end}
+ #prompt:has(.sample) button{padding:8px 14px;font-size:14px;min-height:41px}
+}
+@media(max-height:500px),(orientation:portrait) and (max-height:740px){
+ #experiment{margin:5px 0;padding:8px 11px}
+ #trialMeter{margin:6px 0}
+ #labTip{margin:6px 0}
+ #science #paths button{padding:5px 0}
+ #labActions button{min-height:36px}
+}
+@container(max-width:303px){
+ #civil .four button,#labActions button{font-size:12px;padding:0 1px}
+ #civil .four{gap:3px}
+ #labTip{font-size:11.5px;letter-spacing:-.03em}
+ #trialTitle{font-size:14px}
+ #trialEffect,#trialHint{font-size:12px}
+}

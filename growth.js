@@ -74,8 +74,17 @@ function valid(t,v,round){
  for(let j=0;j<t.children.length;j++){
    const b=t.children[j];
    if(!b||(['assemble','build'].includes(b.job)&&!t.project)||!count(t,'fab')||!nat(b.born)||b.born>round||!nat(b.mentor)||b.mentor>=j+10||
-     b.gen!==(b.mentor<10?2:t.children[b.mentor-10].gen+1)||!triple(b.skill)||!triple(b.learned)||!tech(b.knowledge)||
+     !nat(b.gen)||b.gen<2||!triple(b.skill)||!triple(b.learned)||!tech(b.knowledge)||
      !tech(b.inherited)||!rules.includes(b.job)||![0,1].includes(b.ore))return false;
+   // A founder slot can have a different occupant now. Older saves always
+   // used generation 1 for those slots, even after a manual replacement.
+   const gen=b.mentor<10?(b.mentorGen??1):t.children[b.mentor-10].gen;
+   if(b.gen!==gen+1||(b.mentorGen!==undefined&&b.mentorGen!==gen))return false;
+   if(b.mentorKnowledge!==undefined||b.libraryKnowledge!==undefined){
+     if(!tech(b.mentorKnowledge)||!tech(b.libraryKnowledge))return false;
+     const sources=[...b.mentorKnowledge,...b.libraryKnowledge];
+     if(sources.length!==b.inherited.length||sources.some((k,i)=>k!==b.inherited[i]))return false
+   }
    account('robot')
  }
  if(t.project){
@@ -112,28 +121,33 @@ function record(t,people){
    for(const word of b.knowledge)if(!t.library.includes(word))t.library.push(word)
  }
 }
+export function workerTraits(w){
+ const c=w.succession,cells=w.cells-(c?.cells??0);
+ return {gen:c?.gen??1,born:c?.born??0,skill:[...w.skill,Math.min(.9,cells*.04)],
+   knowledge:techniques.filter((_,k)=>k===2?cells>=15:w.made[k]-(c?.made[k]??0)>=8)}
+}
 function teachers(s,t,i){
- const founders=groups[i].map(id=>s.workers[id]).map(w=>({
-   gen:1,skill:[...w.skill,Math.min(.9,w.cells*.04)],
-   knowledge:techniques.filter((_,k)=>k===2?w.cells>=15:w.made[k]>=8)
- }));
- return founders.concat(t.children)
+ return groups[i].map(id=>workerTraits(s.workers[id])).concat(t.children)
 }
 function birth(s,t,i){
  const all=teachers(s,t,i);
  // Compare experience and expertise, then favour mentors with fewer pupils.
- let merit=-Infinity,mentor=0;
+ let merit=-Infinity,mentor=-1;
  all.forEach((b,j)=>{
    if(b.gen>1&&s.round-b.born<4)return;
-   const pupils=t.children.filter(k=>k.mentor===j).length;
-   const score=Math.max(...b.skill)+.21*b.knowledge.length+.28*(b.gen-1)-.62*pupils;
+   const pupils=t.children.filter(k=>k.mentor===j&&k.gen===b.gen+1).length;
+   // Manual turnovers alone confer no advantage over a practiced elder.
+   const score=Math.max(...b.skill)+.21*b.knowledge.length+(j<10?0:.28*(b.gen-1))-.62*pupils;
    if(score>merit){merit=score;mentor=j}
  });
+ if(mentor<0)return false;
  const b=all[mentor],school=count(t,'school');
  const learned=b.skill.map((n,k)=>Math.max(n*(school?.79:.58),t.archive[k]*.69));
- const inherited=[...new Set([...b.knowledge,...t.library])];
- t.children.push({gen:b.gen+1,mentor,born:s.round,learned,skill:[...learned],inherited,
-   knowledge:[...inherited],job:'learn',ore:learned[1]>learned[0]?1:0})
+ const mentorKnowledge=[...b.knowledge],libraryKnowledge=t.library.filter(k=>!b.knowledge.includes(k));
+ const inherited=[...mentorKnowledge,...libraryKnowledge];
+ t.children.push({gen:b.gen+1,mentor,mentorGen:b.gen,born:s.round,learned,skill:[...learned],
+   mentorKnowledge,libraryKnowledge,inherited,knowledge:[...inherited],job:'learn',ore:learned[1]>learned[0]?1:0});
+ return true
 }
 function assign(t){
  const pending=t.project;
@@ -197,13 +211,15 @@ export function advance(s){
    if(p){
      p.progress+=effort/plans[p.type].work;
      if(p.progress>=1){
-       if(p.type==='robot')birth(s,t,i);
-       else{
+       if(p.type!=='robot'){
          const built={type:p.type,slot:p.slot,parent:p.parent,day:t.day};
          if(p.builder!==undefined)built.builder=p.builder;
          t.buildings.push(built)
        }
-       t.project=null
+       // If the entire cohort just turned over, keep the paid assembly
+       // until an eligible mentor is available. Do not reserve it again.
+       if(p.type!=='robot'||birth(s,t,i))t.project=null;
+       else p.progress=.99
      }
    }
    if(!t.project&&v.level>=1){

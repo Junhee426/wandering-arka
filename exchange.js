@@ -1,7 +1,8 @@
 // The map and the close-up are two views of the same live market. Opening
 // the flight manifest temporarily holds the simulation so counts stay legible.
 import {$,tone} from './hud.js';
-import {colors,goods,techs,effects,knows,era,eras,extraPower,facility,recipe,townName} from './league.js';
+import {colors,goods,techs,effects,knows,era,eras,extraPower,facility,recipe,townName} from './league.js?v=070';
+import {fields,inventions,apprentice,donate,effect,samples,benefits,researchPower} from './research.js';
 import {villages} from './v02/language.js?v=022';
 import {plots} from './ridge.js';
 const clock=n=>Math.floor(n/60)+'분 '+String(Math.floor(n%60)).padStart(2,'0')+'초';
@@ -15,10 +16,10 @@ const glyphs=[
 ];
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(glyphs[k]||glyphs[4])+'</svg>';
 const tint=k=>colors[k]||'#b7cfe2';
-export function exchangeView(s,refresh,persist,visit){
+export function exchangeView(s,refresh,persist,visit,labs,record){
  const l=s.league,{towns}=l;
  const name=i=>townName(l,i);
- let selected=-1,mode='map',previous='map';
+ let selected=-1,mode='map',previous='map',back='map',notice='',expires=0;
  function switchTo(value,i=-1){
    mode=value;selected=i;
    $('lab').scrollTop=0;
@@ -64,11 +65,12 @@ export function exchangeView(s,refresh,persist,visit){
      !l.completed?'각 마을이 공장을 짓고 수출 물량을 모아요.':
      towns.some(t=>!t)?'개척단을 눌러 새 마을의 준비 상황을 보세요.':
      n<3?'연구소에서 이웃의 기술을 배우고 있어요.':
-     '궤도 중계기 '+Math.min(6,l.beacons)+'/6기 · 산업 전력 +'+extraPower(l)+' MW';
-   set('flightHint',fl?name(fl.a)+'  ↔  '+name(fl.b)+' · '+Math.ceil(fl.end-l.time)+'초 후 도착':goal);
+     '궤도 중계기 '+Math.min(6,l.beacons)+'/6기 · 산업 전력 +'+(extraPower(l)+researchPower(s))+' MW';
+   set('flightHint',notice&&l.time<expires?notice:fl?name(fl.a)+'  ↔  '+name(fl.b)+' · '+Math.ceil(fl.end-l.time)+'초 후 도착':goal);
    $('flightHint').classList.toggle('flying',!!fl);
    set('routesEnabled',l.enabled?'운항 켬':'운항 보류');
    $('routesEnabled').setAttribute('aria-pressed',String(l.enabled));
+   set('labMap',samples(s,record)&&l.towns.some((v,i)=>v&&!s.research.towns[i].ice)?'표본 연구':'연구실');
    set('orbitalMap','궤도망 '+Math.min(6,l.beacons)+'/6')
  }
  function town(){
@@ -107,12 +109,83 @@ export function exchangeView(s,refresh,persist,visit){
      el.lastChild.textContent=!t?'미정착':t.level<3?'산업 '+t.level+'/3':ok?'납품 완료':t.project?'조립 중':'재료 수집'
    }
  }
+ function research(i=0){
+   back=mode==='town'?'town':'map';switchTo('science',i)
+ }
+ const paths=fields.map((field,k)=>{
+   const btn=document.createElement('button');
+   btn.style.setProperty('--dye',tint(k));btn.id='field'+k;
+   btn.innerHTML='<span>'+icon(k)+field+'</span><small></small>';
+   btn.onclick=()=>{
+     const r=s.research.towns[selected];
+     labs.prioritize(selected,r.priority===k?-1:k);tone(690);persist();science()
+   };
+   $('paths').append(btn);return btn
+ });
+ function science(){
+   const i=selected,t=towns[i],r=s.research.towns[i],k=t.kind;
+   const {next,options,shortage,reserve}=labs.choices(i);
+   const choice=options[r.priority],focus=next?.k??k;
+   const help=apprentice(s,i,focus);
+   set('labName',name(i)+' 연구실');
+   const progress=Math.floor(100*(next?.progress??1));
+   $('experiment').style.setProperty('--dye',tint(focus));
+   set('trialTitle',k<0?'특산품 조사 중':next?inventions[focus][next.rank]+' · '+progress+'%':'특화 연구 완성');
+   set('trialEffect',k<0?'':next?effect(focus,next.rank+1):'발견 6/6');
+   $('trialBar').style.width=(k<0?0:progress)+'%';
+   const hint=!t.level&&k>=0&&!t.project?goods[k]+' '+t.stock[k]+'/4개 · 생산 시설 준비':shortage?goods[k]+' '+t.stock[k]+'/'+(reserve+1)+'개 · 건설용 '+reserve+'개 확보 후 실험':
+     next?.reason||(next?help.name+' · 연구 속도 +'+help.boost+'%':
+         inventions[k][2]+' · '+effect(k,3));
+   set('trialHint',k<0?'두 본마을이 광석을 4개씩 납품하면 시작해요.':hint);
+   for(const o of options){
+     const el=paths[o.k],locked=o.rank===o.max;
+     const title=fields[o.k]+(o.k===k?' 특화':'')+' '+o.rank+'/'+o.max;
+     el.setAttribute('aria-pressed',String(o.k===r.priority));
+     el.setAttribute('aria-label',title+(locked?' 완료':' 우선 연구'));
+     el.disabled=locked&&o.k!==r.priority;
+     el.classList.toggle('active',o.k===next?.k);
+     el.lastChild.textContent=(o.k===k?'특화 ':'')+o.rank+'/'+o.max
+   }
+   const tip=!next?'연구 기록에서 발견 순서와 효과를 확인하세요.':choice?
+     fields[r.priority]+' 우선 · '+(choice.reason||'한 번 더 누르면 자동 연구'):
+     '자동 연구 · 원하는 분야를 눌러 우선순위를 정하세요.';
+   set('labTip',notice&&l.time<expires?notice:tip);
+   const n=samples(s,record);
+   set('giveIce',r.ice?'생산 +12% · 전력 +5 MW':n?'표본 1개 전달 · 보유 '+n:'우주에서 얼음 표본 채취');
+   $('giveIce').disabled=r.ice||!n
+ }
  function ledger(){
    const i=selected,t=towns[i],root=$('manifest');
    root.replaceChildren();
    const put=(tag,word,cls='')=>{
      const el=document.createElement(tag);el.textContent=word;el.className=cls;root.append(el);return el
    };
+   if(previous==='science'){
+     const r=s.research.towns[i],b=benefits(r);
+     set('manifestTitle',name(i)+' · 연구 기록');
+     const results=[b.production&&'생산 +'+b.production+'%',b.assembly&&'조립 +'+10*b.assembly+'%',b.power&&'전력 +'+b.power+' MW',b.optics&&'운송 −'+b.optics*6+'%'].filter(Boolean);
+     if(results.length)put('p',results.join(' · '));
+     put('h4','발견한 기술 '+r.history.length+'/6');
+     if(!r.history.length)put('p','공장을 가동하고 건설 몫을 남긴 뒤 특산품 1개로 실험합니다.');
+     for(const e of r.history.slice().reverse()){
+       const row=put('div','','eventRow'),at=document.createElement('time');
+       at.textContent=clock(e.at);row.append(at,document.createTextNode(inventions[e.k][e.n-1]+' · '+effect(e.k,e.n)))
+     }
+     put('h4','연구 조건');
+     for(const o of labs.choices(i).options){
+       const title=fields[o.k]+(t.kind===o.k?' 특화':'')+' '+o.rank+'/'+o.max;
+       const detail=o.reason||Math.floor(100*o.progress)+'% 진행';
+       put('div',title+' · '+detail,'routeTotal')
+     }
+     put('p','실험마다 특산품 1개가 들어갑니다. 이웃 분야는 공동 연구소를 짓고 해당 마을과 두 번 거래하면 연구할 수 있어요. 이웃 기술 1종을 연구하면 특화 2단계, 2종과 중계기를 갖추면 3단계가 열립니다.');
+     if(i<2){
+       put('h4','세대 전수');
+       put('p','후속 로봇 '+r.students.filter(a=>a.known).length+'대가 특화 설계를 배웠습니다. 분야마다 숙련된 제자 한 대가 연구를 돕습니다. 도시 탭의 성장 일지에서 스승과 도서관이 전한 지식을 확인하세요.')
+     }
+     put('h4','07호의 표본 · '+samples(s,record)+'개 보유');
+     put('p',r.ice?'결정 냉각 가동 · 생산 +12%와 전력 +5 MW가 적용됩니다.':'우주 시점에서 얼음 위성을 왕복하세요. 마을마다 표본 하나를 전달하면 결정 냉각을 도입해 생산이 12% 빨라지고 전력이 5 MW 늘어납니다.');
+     return
+   }
    set('manifestTitle',t?name(i)+' · 기술과 교역':'교역 일지');
    if(t){
      const k=t.kind;
@@ -150,11 +223,21 @@ export function exchangeView(s,refresh,persist,visit){
    }
  }
  function read(){
-   previous=mode;mode='ledger';ledger();$('lab').scrollTop=0;refresh(true)
+   previous=mode;mode='ledger';ledger();$('manifest').scrollTop=0;$('lab').scrollTop=0;refresh(true)
  }
  $('warehouses').innerHTML=goods.map((name,k)=>'<div style="--dye:'+colors[k]+'">'+icon(k)+'<span>'+name+'</span><b></b></div>').join('');
  $('orbitParts').innerHTML=goods.map(()=>'<div><b></b><small></small></div>').join('');
- $('workshopTech').onclick=$('routeJournal').onclick=read;
+ $('labMap').onclick=()=>{
+   const i=samples(s,record)?towns.findIndex((t,j)=>t&&!s.research.towns[j].ice):0;
+   research(Math.max(0,i))
+ };
+ $('labTown').onclick=()=>research(selected);
+ $('labBack').onclick=()=>switchTo(back,back==='town'?selected:-1);
+ $('prevLab').onclick=()=>cycle(-1);$('nextLab').onclick=()=>cycle(1);
+ $('giveIce').onclick=()=>{
+   if(donate(s,record,selected)){tone(1050);persist();science()}
+ };
+ $('labLog').onclick=$('workshopTech').onclick=$('routeJournal').onclick=read;
  $('manifestClose').onclick=()=>switchTo(previous,selected);
  $('mapBack').onclick=$('orbitBack').onclick=()=>switchTo('map');
  $('orbitalMap').onclick=()=>switchTo('orbit');
@@ -163,11 +246,11 @@ export function exchangeView(s,refresh,persist,visit){
  $('prevPort').onclick=()=>cycle(-1);$('nextPort').onclick=()=>cycle(1);
  function cycle(d){
    let i=selected;do{i=(i+d+4)%4}while(!towns[i]);
-   select(i)
+   if(mode==='science')switchTo('science',i);else select(i)
  }
  function render(){
-   for(const [id,type] of [['civilMap','map'],['civilTown','town'],['orbital','orbit'],['bill','ledger']])$(id).hidden=mode!==type;
-   if(mode==='map')map();else if(mode==='town')town();else if(mode==='orbit')orbit()
+   for(const [id,type] of [['civilMap','map'],['science','science'],['civilTown','town'],['orbital','orbit'],['bill','ledger']])$(id).hidden=mode!==type;
+   if(mode==='map')map();else if(mode==='science')science();else if(mode==='town')town();else if(mode==='orbit')orbit()
  }
- return {render,select,reset(){mode='map';selected=-1},get focus(){return selected},get orbit(){return mode==='orbit'}}
+ return {render,select,research,report(msg){notice=msg;expires=l.time+24},get science(){return mode==='science'||mode==='ledger'&&previous==='science'},reset(){mode='map';selected=-1},get focus(){return selected},get orbit(){return mode==='orbit'}}
 }

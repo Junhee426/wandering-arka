@@ -3,7 +3,8 @@
 // with just a collector, then builds and staffs its own facilities out of stock.
 import {villages} from './v02/language.js?v=022';
 import {plots} from './ridge.js';
-import {hubs} from './growth.js';
+import {hubs} from './growth.js?v=070';
+import {benefits} from './research.js';
 
 export const goods=['합금','회로','전력셀','렌즈'];
 export const colors=['#ffad6e','#6be1ff','#ffe572','#c3a1ff'];
@@ -153,7 +154,8 @@ export function league(s){
  function runTown(t,i){
    const k=t.kind;if(k<0)return;
    const foreign=i>=2;
-   const boost=12*knows(l,i,0)+15*knows(l,i,2);
+   const lab=benefits(s.research?.towns?.[i]);
+   const boost=12*knows(l,i,0)+15*knows(l,i,2)+lab.production;
    if(foreign){
      // Independent collector. No withdrawal from a founder's battery reserve.
      t.raw=Math.min(12,t.raw+1)
@@ -169,7 +171,7 @@ export function league(s){
    }
    if(t.project){
      const p=t.project;
-     p.done+=10+3*knows(l,i,1);
+     p.done+=10+3*knows(l,i,1)+lab.assembly;
      if(p.done<[80,120,160,120][p.stage])return;
      t.project=null;
      if(t.level<3){
@@ -217,7 +219,8 @@ export function league(s){
    const pick=choices.sort((a,b)=>b.score-a.score)[0];
    if(!pick)return;
    const {a,b,distance}=pick;
-   const speed=((knows(l,a,3)||knows(l,b,3)) ? .85 : 1)*(s.linked ? .9 : 1)*(1-.04*Math.min(l.beacons,6));
+   const optics=Math.max(...[a,b].map(i=>benefits(s.research?.towns?.[i]).optics));
+   const speed=(1-.06*optics)*((knows(l,a,3)||knows(l,b,3)) ? .85 : 1)*(s.linked ? .9 : 1)*(1-.04*Math.min(l.beacons,6));
    const duration=Math.max(5,Math.ceil((7+distance/6)*speed));
    for(const i of [a,b])towns[i].stock[towns[i].kind]-=2;
    flights.push({id:l.completed+flights.length+1,a,b,start:l.last,end:l.last+duration})

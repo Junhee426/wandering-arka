@@ -44,8 +44,24 @@ function valid(e){
    part(x.resource)&&nat(x.count)&&x.count<=2&&(x.specialist===-1||bot(x.specialist))&&
    (x.role===-1||part(x.role))&&deals(x.swaps)&&++entries[x.town]<=history)
 }
-export function market(saved,legacyRaw,seed){
- if(valid(saved))return saved;
+// Keep lifetime inventory/accounting intact. Only work after this snapshot
+// counts as practice for a replacement, including cells assembled by barter.
+function startCareer(e,b,gen){
+ b.succession={gen,born:e.round,made:[...b.made],cells:b.cells}
+}
+function careers(e,robots){
+ e.workers.forEach((b,id)=>{
+   const c=b.succession,gen=robots?.[id]?.gen??c?.gen;
+   if(!nat(gen)||gen<2){delete b.succession;return}
+   // v0.6 tracked the generation, but not when its worker took over. Keep
+   // its recorded skill; unassigned lifetime production cannot prove mastery.
+   if(c?.gen!==gen||!nat(c.born)||c.born>e.round||!nat(c.cells)||c.cells>b.cells||
+      !list(c.made,2,(n,k)=>nat(n)&&n<=b.made[k]))startCareer(e,b,gen)
+ });
+ return e
+}
+export function market(saved,legacyRaw,seed,robots){
+ if(valid(saved))return careers(saved,robots);
  // The founding six keep their IDs, parts, proficiency and buildings.
  const old=legacyRaw?restoreEconomy(legacyRaw):found(seed);
  const {round,trade,practice,nodes,harvested,towns,linkedTrades,events}=old;
@@ -53,7 +69,7 @@ export function market(saved,legacyRaw,seed){
    stock:[0,0],skill:[0,0],recent:[],made:[0,0],trades:0,cells:0,...old.workers[id],partners:ties()
  }));
  const e={seed:old.seed,round,trade,practice,nodes,harvested,towns,linkedTrades,workers,events,swaps:[]};
- return legacyRaw&&!valid(e)?market(null,null,seed):e
+ return legacyRaw&&!valid(e)?market(null,null,seed,robots):careers(e,robots)
 }
 
 // Positive values favour electrodes. The caller weighs travel and exploration.
@@ -151,8 +167,10 @@ export function exchange(e,linked=false,ties){
  for(let k=0;k<4;k++)e.nodes[k]=Math.min(capacity,e.nodes[k]+1+Number(random(e)<.5));
  return e.swaps
 }
-export function resetWorker(e,id){
- const b=e.workers[id];b.skill=[0,0];b.recent=[];
+export function resetWorker(e,id,gen){
+ const b=e.workers[id];
+ startCareer(e,b,gen??(b.succession?.gen??1)+1);
+ b.skill=[0,0];b.recent=[];
  b.partners.fill(0);
  for(const other of e.workers)other.partners[id]=0
 }

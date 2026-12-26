@@ -2,9 +2,9 @@
 import {ground} from './world.js?v=03';
 import {colours,names,groups,local,finish,broadcast,successor} from './v02/language.js?v=022';
 import {sites,pits,docks,nodes} from './valley.js';
-import {market,preference,extract,deliver,exchange,resetWorker} from './market.js?v=051';
+import {market,preference,extract,deliver,exchange,resetWorker} from './market.js?v=070';
 import {settlement,assigned,roles} from './settlements.js';
-import {plots,plans} from './growth.js';
+import {plots,plans} from './growth.js?v=070';
 import {specialty,ores,partNames} from './economy.js';
 export {sites};
 export const activities={...roles,build:'현장 이동',install:'시공 중',seek:'광맥 이동',drill:'채취 중',deliver:'운반 중',explore:'탐사 중',rest:'지형 조사',return:'충전소 복귀',charging:'충전 중',courier:'신호 수신',signal:'신호 발신',watch:'동료 관찰',solar:'비상 충전'};
@@ -66,7 +66,7 @@ function stepMotion(b){
  if(step===dist)b.path.shift();
 }
 export function colony(s,nav,legacyRaw){
- const e=s.industry=market(s.industry,legacyRaw,s.seed);
+ const e=s.industry=market(s.industry,legacyRaw,s.seed,s.robots);
  let life=s.life;
  const valid=life&&Number.isInteger(life.seed)&&bounded(life.time,1e12)&&bounded(life.elapsed,1e5)&&
    Array.isArray(life.bots)&&life.bots.length===names.length&&life.bots.every(validBody)&&s.turns.every((q,i)=>{
@@ -391,7 +391,7 @@ export function colony(s,nav,legacyRaw){
  }
  function turnover(town){
    const id=successor(s,town),b=bots[id];
-   resetWorker(e,id);pioneers?.handoff(id);
+   resetWorker(e,id,s.robots[id].gen);pioneers?.handoff(id);
    bots[id]=body(id,[b.x,b.z],100,life.time);life.elapsed=0;duty(id,'courier');
  }
  function display(){

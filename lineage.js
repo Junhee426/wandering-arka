@@ -1,12 +1,21 @@
 import {$,icon} from './hud.js';
 import {names,groups} from './v02/language.js?v=022';
-import {plans,skillNames,kidNames,capacityFor,output,nextType} from './growth.js';
+import {plans,skillNames,kidNames,capacityFor,output,nextType} from './growth.js?v=070';
+import {inventions} from './research.js';
 
 const symbols={fab:'city',habitat:'house',robot:'bot',school:'people',depot:'crystal',solar:'bolt',spire:'orbit'};
 export const duties={maintain:'시설 점검',learn:'학습',teach:'지도',mine:'잔석 회수',carry:'운반',build:'건설',assemble:'조립'};
 const percent=n=>Math.round(100*n)+'%';
 function tutor(i,b){return b.mentor<10?names[groups[i][b.mentor]]:kidNames[i][b.mentor-10]}
-export function lineage(s){
+function lessons(b){
+ if(!b.mentorKnowledge)return '전수 · '+(b.inherited.join(' · ')||'기초 실습');
+ return '스승 · '+(b.mentorKnowledge.join(' · ')||'기초 실습')+(b.libraryKnowledge.length?'<br>도서관 · '+b.libraryKnowledge.join(' · '):'')
+}
+export function lineage(s,world){
+ function practice(i,j){
+   const lab=world?.research?.towns[i],a=lab?.students[j];
+   return a?.known?'<br>연구 설계 · '+inventions[lab.path][a.known-1]+(a.atBirth?' (탄생 시 '+a.atBirth+'단계)':' (실습)'):''
+ }
  let cursor=-1;
  function index(i){
    const n=s.growth[i].children.length;
@@ -29,8 +38,8 @@ export function lineage(s){
    }
    $('succession').innerHTML='<strong>'+kidNames[i][j]+'</strong> <b>'+b.gen+'세대</b> · '+duties[b.job]+' <small>'+(j+1)+'/'+n+'</small>';
    const k=['build','assemble','maintain'].includes(b.job)?2:['mine','carry'].includes(b.job)?b.ore:b.learned.indexOf(Math.max(...b.learned));
-   $('inheritance').innerHTML='<div class="growthLine"><span>스승 <b>'+tutor(i,b)+'</b></span><span>'+skillNames[k]+' <b>'+percent(b.learned[k])+' → '+percent(b.skill[k])+'</b></span></div>'+
-    '<div class="legacyWords">전수 · '+(b.inherited.join(' · ')||'기초 실습')+'</div>'
+   $('inheritance').innerHTML='<div class="growthLine"><span>스승 <b>'+tutor(i,b)+' '+(b.mentorGen??b.gen-1)+'세대</b></span><span>'+skillNames[k]+' <b>'+percent(b.learned[k])+' → '+percent(b.skill[k])+'</b></span></div>'+
+    '<div class="legacyWords">'+lessons(b)+practice(i,j)+'</div>'
  }
  function progress(i,project){
    if(!project)return;
@@ -46,8 +55,9 @@ export function lineage(s){
    $('planIcon').innerHTML=icon(symbols[type]||'orbit');
    $('planName').textContent=!cost?'자립 도시 완성':locked?'공동 창고 준비':cost.name+(p?(type==='robot'?' 조립':' 건설'):' 준비');
    const amount=locked?v.bank/4:cost?Math.min(v.bank/cost.cells,t.material/cost.material):1;
+   const waiting=p?.type==='robot'&&p.progress===.99&&groups[i].every(id=>{const c=s.workers[id].succession;return c&&s.round-c.born<4})&&!t.children.some(b=>s.round-b.born>=4);
    const label=locked?'전지 '+v.bank+'/4개':cost?'자재 '+cost.material+' · 전지 '+cost.cells:'도시 전력 +'+output(t)+' MW';
-   $('planCost').textContent=locked?label+' 모으면 건설 시작':cost?label+(p?' 투입 완료':' 필요'):label+' · 기술 '+t.library.length+'종 보존';
+   $('planCost').textContent=waiting?'스승의 실습 대기 · 재료 투입 완료':locked?label+' 모으면 건설 시작':cost?label+(p?' 투입 완료':' 필요'):label+' · 기술 '+t.library.length+'종 보존';
    $('planRate').textContent=p?'':cost?'수집 중':'100%';
    $('buildFill').style.width=percent(Math.min(amount,1));
    $('blueprint').classList.toggle('waitingPlan',!p&&!!cost);
@@ -61,7 +71,7 @@ export function lineage(s){
    t.children.forEach((b,j)=>{
      const name=kidNames[i][j];
      rows.push({day:b.born,type:'robot',title:name+' · '+b.gen+'세대 탄생',
-       note:'스승 '+tutor(i,b)+' · '+(b.inherited.join(' · ')||'기초 실습')+
+       note:'스승 '+tutor(i,b)+' '+(b.mentorGen??b.gen-1)+'세대<br>'+lessons(b)+practice(i,j)+
        '<div class="skillRows">'+skillNames.map((s,k)=>'<span>'+s+'<b>'+percent(b.learned[k])+' → '+percent(b.skill[k])+'</b></span>').join('')+'</div>'+
        (b.knowledge.length>b.inherited.length?'추가 습득 · '+b.knowledge.filter(k=>!b.inherited.includes(k)).join(' · '):'')})
    });
