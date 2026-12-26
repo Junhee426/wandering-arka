@@ -1,8 +1,9 @@
 import * as T from './three.js';
-import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.js';
+import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.js?v=02';
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
-import {player,relay} from './gameplay.js';
+import {player,relay} from './gameplay.js?v=02';
+import {society} from './field.js';
 import {controls} from './controls.js';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
 
@@ -50,6 +51,7 @@ const station=pos(21,2,5.1),step=pos(21,2,1.1),spot={x:-37,z:78};
 const signalPos=pos(spot.x,spot.z,Math.max(.2,ground(spot.x,spot.z))+4),homepos=pos(14,-15,13);
 const nav=['bot','city','globe','orbit'].map((name,i)=>button($('dock'),icon(name)+'<span>'+['로봇','도시','행성','우주'][i]+'</span>',()=>zoomTo(i,true),'',['로봇 시점','도시 시점','행성 시점','우주 시점'][i]));
 function zoomTo(v,stationary=false){
+ if(culture.open)return;
  goal=clamp(v,0,3);changing=stationary;
  if(stationary){
   tone(390+v*65);
@@ -61,6 +63,7 @@ function zoomTo(v,stationary=false){
  if(goal>.5)robot.v.multiplyScalar(.65);
 }
 function pan(dx,dy){
+ if(culture.open)return;
  if(z<.54){
   robot.yaw-=dx*.005;robot.tilt=clamp(robot.tilt+dy*.004,-.24,.65);
  }else if(z<1.5){
@@ -70,6 +73,7 @@ function pan(dx,dy){
  else{spaceX=clamp(spaceX-dx*2.3,-370,370);spaceY=clamp(spaceY+dy*2.3,-250,250)}
 }
 function pause(){
+ if(culture.open){culture.close();return}
  if($('tips').open)return;
  ctl.reset();$('tips').showModal();inGame=false;
 }
@@ -84,7 +88,7 @@ function land(){
  }
 }
 function scan(){
- if(mode!==0)return;
+ if(mode!==0||culture.open)return;
  robot.scan();tone(860);
  if(stationDist()<6)land();
  if(!record.station){
@@ -92,9 +96,10 @@ function scan(){
   toast('역 방향으로 정렬했어요  ·  '+Math.ceil(stationDist())+' m');
  }else toast('가까운 신호  ·  '+(record.signal?'얼음 위성':'남쪽 해역'))
 }
-function boost(){if(mode===0){if(robot.boost())tone(220);else if(!robot.hot)toast('부스터 충전 중')}}
+function boost(){if(!culture.open&&mode===0){if(robot.boost())tone(220);else if(!robot.hot)toast('부스터 충전 중')}}
 $('scan').onclick=scan;$('boost').onclick=boost;
 function tap(x,y){
+ if(culture.open||culture.pick(x,y,cam,W,H,z))return;
  if(mode===0&&target&&target.style.display!=='none'){
   const r=target.getBoundingClientRect();
   if(Math.hypot(x-r.x-r.width*.5,y-r.y-r.height*.5)<44)autoTravel=true;
@@ -106,6 +111,7 @@ function tap(x,y){
 }
 const ctl=controls({zoomTo,getZoom:()=>goal,pan,scan,boost,pause,tap});
 let autoTravel=false;
+const culture=society(scene,obstacles,()=>{ctl.reset();autoTravel=false});
 const preview=new T.Group();scene.add(preview);
 const hologram=new T.MeshBasicMaterial({color:0x51ffd0,opacity:.5,transparent:true,depthWrite:false});
 const wire=new T.LineBasicMaterial({color:0xc5fff0,transparent:true,opacity:.95});
@@ -197,7 +203,7 @@ function refresh(){
   status=icon('power')+'<b><i id="bar"></i></b><span id="pct">100%</span>';
   target=mark('<span class="gem"></span><span id="dist"></span>',()=>{},'tag');target.id='target'
  }else if(mode===1||mode===2){
-  status='<span class="short">'+icon(mode===1?'city':'globe')+(mode===1?'호숫가 도시':'아르카')+'</span><span>'+icon('people')+pop.toLocaleString('en-US')+'</span><span class="teal">'+icon('bolt')+'+'+power+' MW</span>'+(food?'<span>'+icon('leaf')+'+'+food+'</span>':'');
+  status='<span class="short">'+icon(mode===1?'city':'globe')+(mode===1?'호숫가 도시':'아르카')+'</span><span>'+icon('people')+pop.toLocaleString('en-US')+'</span><span class="teal">'+icon('bolt')+'<span id="networkPower" data-base="'+power+'">+'+(power+culture.bonus)+' MW</span></span>'+(food?'<span>'+icon('leaf')+'+'+food+'</span>':'');
   if(mode===1)city.lots.forEach(({x,z},i)=>{
     if(record.built[i]===-1)pins.push({el:mark('+',()=>plan(i),'pin','빈 부지 '+(i+1)),v:pos(x,z,2.25),i})
   });
@@ -215,8 +221,16 @@ function refresh(){
  buildUI()
 }
 function hud(){
+ culture.indicators(cam,W,H,z,robot);
+ if(culture.open){preview.visible=false;return}
+ const output=$('networkPower');
+ if(output){
+   const str='+'+(Number(output.dataset.base)+culture.bonus)+' MW';
+   if(output.textContent!==str)output.textContent=str
+ }
  preview.visible=mode===1&&sel>=0;
  if(mode===0){
+  $('status').classList.toggle('quick',culture.upgraded);
   charge.style.width=Math.round(robot.charge*100)+'%';percent.textContent=charge.style.width;
   $('boost').classList.toggle('hot',robot.hot);$('scan').classList.toggle('hot',robot.scanning);
   if(!record.station){put(target,station,-7,stationDist()>55);$('dist').textContent=Math.round(stationDist())+' m'}
@@ -272,10 +286,11 @@ function camera(){
   const floor=R+Math.max(0,ground(...proj(cam.position.clone().normalize())))+1.25+cam.near;
   if(cam.position.length()<floor){cam.position.setLength(floor);cam.up.copy(Y).applyQuaternion(axes);cam.lookAt(focus)}
  }
- cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ culture.camera(cam,W,H);cam.updateProjectionMatrix();cam.updateMatrixWorld();
  world(t,cam,z,robot.n);satellites(t,z,cam);space.update(t,cam,spaceBlend,fly);
 }
 function smartDrive(){
+ if(culture.open)return [0,0];
  let [a,b]=ctl.read();
  if(z>.55||goal>.65){autoTravel=false;return [0,0]}
  if(Math.hypot(a,b)>.09)autoTravel=false;
@@ -298,9 +313,10 @@ function loop(now){
   if(mode===0){ctl.resetStick();autoTravel=false}
   mode=next;sel=-1;refresh()
  }
+ robot.quickCharge=culture.upgraded;
  robot.update(dt,t,smartDrive(),z);
  if(stationDist()<4.1){autoTravel=false;land()}
- travel(Math.min(.4,elapsed));city.update(t);camera();hud();
+ travel(Math.min(.4,elapsed));city.update(t);culture.tick(Math.min(.28,elapsed),t,z);camera();hud();
  if(gl)renderer.render(scene,cam);else renderer.render(scene,cam,space,z,t);
  if(!frames){$('load').classList.add('out');$('load').setAttribute('aria-hidden','true')}
  frames++;if(frames>10&&frames<71)cost+=elapsed;

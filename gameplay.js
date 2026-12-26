@@ -51,7 +51,7 @@ export function player(scene,obstacles){
  }
  p.update=(dt,t,xy,z)=>{
    boostTimer=Math.max(0,boostTimer-dt);scanTimer=Math.max(0,scanTimer-dt);
-   if(!boostTimer)charge=Math.min(1,charge+dt*.044);p.charge=charge;p.hot=boostTimer>0;p.scanning=scanTimer>0;
+   if(!boostTimer)charge=Math.min(1,charge+dt*(p.quickCharge?.066:.044));p.charge=charge;p.hot=boostTimer>0;p.scanning=scanTimer>0;
    const steps=Math.max(1,Math.ceil(dt/.018));
    for(let i=0;i<steps;i++)physics(dt/steps,...xy);
    basis.setFromUnitVectors(Y,n);

@@ -66,30 +66,113 @@ function geology(){
  };
  const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;return mesh;
 }
-function ocean(){
- const mat=new T.ShaderMaterial({uniforms:{time:{value:0}},vertexShader:`varying vec3 v;
- void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
- varying vec3 v;uniform float time;
+// The lake, waterfall and cloud layer share a small, tileable noise field.
+// Reusing the existing lookup table keeps the world seed and placement intact.
+function weatherTexture(){
+ const q=new T.DataTexture(Uint8Array.from(tab,v=>(v+1)*127.5),256,256,T.RedFormat);
+ q.wrapS=q.wrapT=T.RepeatWrapping;q.minFilter=q.magFilter=T.LinearFilter;
+ q.needsUpdate=true;return q;
+}
+const weatherGLSL=`
+ uniform sampler2D field;
+ float grain(vec2 p){return texture2D(field,(p+.5)/256.).r;}
+ float billow(vec2 p){
+  mat2 m=mat2(1.66,1.2,-1.2,1.66);
+  return .562*grain(p)+.276*grain(m*p)+.162*grain(2.12*m*p);
+ }`;
+function ocean(field){
+ const g=new T.SphereGeometry(R,224,144),n=g.attributes.normal;
+ // The actual height field colours the shallows, even on the far hemisphere.
+ // Compute this once per vertex instead of sampling terrain in the render loop.
+ const bed=new Float32Array(n.count),dir=vec();
+ for(let i=0;i<n.count;i++)bed[i]=ground(...proj(dir.fromBufferAttribute(n,i)));
+ g.setAttribute('bed',new T.BufferAttribute(bed,1));
+ const mat=new T.ShaderMaterial({uniforms:{time:{value:0},field:{value:field}},
+ vertexShader:`attribute float bed;varying vec3 v;varying float bottom;
+ void main(){v=position;bottom=bed;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:weatherGLSL+`
+ varying vec3 v;varying float bottom;uniform float time;
+ // Broad, broken streaks below the windows. A higher lamp produces a longer
+ // reflection. The sideways displacement follows the capillary waves.
+ float glitter(vec2 offset,vec2 axis,float height,float skew){
+  float z=dot(offset,axis);
+  float w=dot(offset,vec2(-axis.y,axis.x))+skew*(.44+.029*abs(z));
+  float cone=.12+.002*z*z;
+  return smoothstep(-.35,.75,z)*(cone/(cone+w*w))*(height/(height+z*z));
+ }
  void main(){
- vec3 n=normalize(v),V=normalize(cameraPosition-v); float d=distance(cameraPosition,v);
- float l=length((v.xz+vec2(8.,0.))/vec2(26.,20.));
- vec2 q=v.xz;float t=time;
- float w=sin(2.3*q.x+q.y*5.+1.5*sin(q.x+q.y*2.-t)+t)+.55*cos(3.*q.x-q.y*9.+t*1.6);
- float near=1.-smoothstep(35.,115.,d);
- vec3 wave=normalize(n+vec3(.025*sin(q.x*5.+t),0.,w*.053)*near);
- float f=pow(1.-abs(dot(wave,V)),3.);
- float light=max(.0,dot(n,normalize(vec3(-.6,.85,.45))));
- vec3 col=mix(vec3(.007,.062,.17),vec3(.02,.28,.39),.4+.28*sin(dot(n,vec3(10.,-5.,2.)))+.2*sin(dot(n,vec3(23.,9.,13.))));
- float lake=1.-smoothstep(1.,1.7,l);
- col=mix(col,mix(vec3(.012,.21,.33),vec3(.045,.56,.55),smoothstep(.31,1.,l)),lake);
- col*=.29+.84*light;
- col+=.022*w*near+vec3(.42,.46,.66)*f;
- float glint=pow(max(0.,dot(reflect(-V,wave),normalize(vec3(-.57,.47,.56)))),52.);
- col+=vec3(1.,.67,.35)*(glint+.3*near*smoothstep(1.35,1.55,w)*smoothstep(.80,.96,l)*lake);
- gl_FragColor=vec4(col,1.);
+ vec3 N=normalize(v),V=normalize(cameraPosition-v);
+ float d=distance(cameraPosition,v);
+ float detail=1.-smoothstep(65.,158.,d);
+ vec2 sea=v.xz+v.y*vec2(.29,.57);
+ float t=time;
+ vec3 L=normalize(vec3(-.65,.69,.33));
+ float light=smoothstep(-.36,.9,dot(N,L));
+ float a=billow(sea*.096);
+ float shelf=1.-smoothstep(.12,9.,-bottom+1.9*(a-.5));
+ float coast=1.-smoothstep(.025,.84,abs(bottom+.34*(a-.52)));
+ vec3 col=mix(vec3(.003,.032,.116),vec3(.009,.154,.324),a);
+ col=mix(col,vec3(.013,.466,.456),shelf*(.59+.35*a));
+ col+=coast*vec3(.076,.194,.177);
+ vec2 q=v.xz;
+ // Correct tangent-plane distortion over the town without a per-pixel atan.
+ q*=1.+dot(q,q)/169344.;
+ float lakeDist=length((q+vec2(8.,0.))/vec2(26.,20.));
+ float lake=step(.91,N.y)*(1.-smoothstep(1.,1.39,lakeDist));
+ float ripple=0.,wrinkle=0.;
+ if(detail>.001){
+  float current=grain(q*.43-vec2(.12,.14)*t);
+  vec2 coords=vec2(q.x*.81,q.y*3.3)+current*1.35;
+  ripple=grain(coords+vec2(.33,-.88)*t)-.5;
+  wrinkle=grain(coords*vec2(3.4,2.)+vec2(-.7,1.29)*t)-.5;
+ }
+ vec3 wave=normalize(N+detail*vec3(wrinkle*.094,0.,.18*ripple+.076*wrinkle));
+ float fresnel=pow(max(0.,1.-abs(dot(wave,V))),3.);
+ vec3 reflection=reflect(-V,wave);
+ float sparkle=pow(max(0.,dot(reflection,L)),88.);
+ if(lake>.001){
+  float shallow=smoothstep(.65,.995,lakeDist+.033*(a-.5));
+  vec3 lakeColor=mix(vec3(.005,.114,.23),vec3(.015,.50,.44),.23*a+.78*shallow);
+  float lip=abs(lakeDist-.978+.012*(a-.5+ripple));
+  lakeColor+=vec3(.082,.142,.13)*(1.-smoothstep(.001,.024,lip));
+  float track=-.3-.174*q.x+.018*min(q.x,0.)*min(q.x,0.);
+  lakeColor*=1.-.37*(1.-smoothstep(.62,2.05,abs(q.y-track+1.26)));
+  col=mix(col,lakeColor,lake);
+ }
+ col*=.2+.89*light;
+ col+=vec3(.115,.19,.347)*fresnel;
+ col+=vec3(1.,.74,.51)*sparkle*.83;
+ if(detail>.001){
+  vec3 sky=mix(vec3(.263,.31,.57),vec3(.98,.603,.367),smoothstep(.0,.73,-reflection.x));
+  col+=detail*(.073*ripple+.055*wrinkle+.23*fresnel)*sky;
+  col+=vec3(.45,.8,.86)*detail*smoothstep(.465,.661,ripple+.51*wrinkle);
+  if(lake>.001){
+   vec2 axis=normalize(-V.xz+vec2(.00001,.00003));
+   float skew=2.36*ripple+wrinkle;
+   // Tower, arrival hall, waterfront apartments and four lamps on the viaduct.
+   float lights=glitter(vec2(16.,-19.)-q,axis,335.,skew)
+     +glitter(vec2(21.,-1.)-q,axis,77.,skew)
+     +glitter(vec2(5.6,-25.)-q,axis,95.,skew)
+     +glitter(vec2(-2.9,-25.)-q,axis,72.,skew)
+     +.67*(glitter(vec2(-13.,4.)-q,axis,36.,skew)
+     +glitter(vec2(-6.,1.)-q,axis,36.,skew)
+     +glitter(vec2(.7,-.6)-q,axis,36.,skew)
+     +glitter(vec2(9.,-1.6)-q,axis,36.,skew));
+   float facets=smoothstep(.02,.54,.18+ripple+wrinkle*.83);
+   col+=vec3(1.,.472,.107)*lights*lake*(.07+1.31*facets*facets)*detail*(1.-.82*abs(V.y));
+   // Elliptical spray footprint and expanding rings at the foot of the falls.
+   vec2 df=q+vec2(26.9,8.8);
+   float rad=length(vec2(dot(df,vec2(.92,.42)),dot(df,vec2(-.42,.92))*.49));
+   float ring=sin(rad*6.4-4.4*t+2.*ripple);
+   float spray=(1.-smoothstep(.17,2.25,rad+wrinkle))*(.76+ripple*.46);
+   spray+=.34*smoothstep(.66,1.,ring)*(1.-smoothstep(1.45,6.44,rad));
+   col=mix(col,vec3(.65,.89,1.),clamp(spray*detail,0.,1.));
+  }
+ }
+ gl_FragColor=vec4(max(col,vec3(.001)),1.);
  #include <colorspace_fragment>
  }`});
- const mesh=new T.Mesh(new T.SphereGeometry(R,224,144),mat);return mesh
+ return new T.Mesh(g,mat)
 }
 export const pathPts=[[0,47],[0,36],[5,27],[12,21],[17,15],[19,8],[21,2]];
 function promenade(group){
@@ -171,7 +254,7 @@ function details(group,obstacles){
  b.forEach(([a,c],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,c)});m.castShadow=['rock','foliage','tree','cube','cliff'].includes(key);m.receiveShadow=true;group.add(m)
  }
 }
-function falls(group){
+function falls(group,field){
  const geo=new T.BufferGeometry(),p=[],idx=[],uv=[];
  for(let i=0;i<=36;i++)for(let j=0;j<=16;j++){
   let f=i/36,w=(j-8)*.37, x=-32.25+5.35*f+w*.41,z=-11.3+2.5*f-w*.89;
@@ -179,29 +262,135 @@ function falls(group){
   let k=i*17+j;if(i&&j)idx.push(k,k-1,k-17,k-17,k-1,k-18);
  }
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);
- const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{t:{value:0}},vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 v;uniform float t;
- void main(){float m=sin(v.x*82.+sin(v.y*13.-t*6.))+sin(128.*v.x+v.y*3.)+sin(v.y*19.-t*12.+v.x*50.);
- gl_FragColor=vec4(mix(vec3(.13,.5,.73),vec3(.85,1.,1.),.55+.13*m),1.);
- #include <colorspace_fragment>
- }`});group.add(new T.Mesh(geo,mat));return mat;
+ const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{t:{value:0},field:{value:field}},
+ vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:weatherGLSL+`
+ varying vec2 v;uniform float t;
+ void main(){
+   float drift=grain(vec2(v.x*7.,v.y*4.-t*1.94));
+   float x=v.x+.02*v.y*(drift-.5);
+   float stream=billow(vec2(x*20.,v.y*4.-t*4.43));
+   float thread=grain(vec2(x*89.,v.y*8.-t*11.72));
+   float eddy=grain(vec2(x*38.+drift,v.y*37.-t*21.));
+   vec3 water=mix(vec3(.035,.262,.414),vec3(.64,.91,1.),smoothstep(.09,.78,stream*.75+thread*.42));
+   float froth=smoothstep(.76,1.,v.y)*(.48+.44*eddy)+.4*smoothstep(.64,.89,thread);
+   gl_FragColor=vec4(mix(water,vec3(.96,1.,1.),min(1.,froth)),1.);
+   #include <colorspace_fragment>
+ }`});
+ group.add(new T.Mesh(geo,mat));
+ // Ballistic droplets use deterministic phases independent of the city seed.
+ // The point shader shares the waterfall clock, but is invisible to the CPU path.
+ const mistGeo=new T.BufferGeometry(),spray=[];
+ for(let i=0;i<111;i++){
+  const across=tab[i+103]*2.84;
+  spray.push(...pos(-26.9+.41*across,-8.8-.89*across,.03).toArray());
+ }
+ mistGeo.setAttribute('position',new T.Float32BufferAttribute(spray,3));
+ const mistMat=new T.ShaderMaterial({uniforms:{phase:mat.uniforms.t},
+  transparent:true,depthWrite:false,
+  vertexShader:`uniform float phase;varying float opacity;
+   void main(){
+    float id=float(gl_VertexID);
+    float cycle=fract(phase*(.67+.28*fract(id*.725))+id*.619);
+    float h=.74+.77*fract(id*.837);
+    vec3 p=position+vec3(.45+fract(id*.193)*1.72,0.,.33+sin(id*17.3))*cycle;
+    p+=normalize(position)*(4.*h*cycle*(1.-cycle));
+    opacity=(1.-cycle)*smoothstep(.0,.2,cycle)*.39;
+    vec4 eye=modelViewMatrix*vec4(p,1.);
+    gl_PointSize=clamp((420.+cycle*490.)/max(.1,-eye.z),1.,72.);
+    gl_Position=projectionMatrix*eye;
+   }`,
+  fragmentShader:`varying float opacity;void main(){
+   vec2 v=gl_PointCoord-.5;
+   float alpha=opacity*(1.-smoothstep(0.,.248,dot(v,v)));
+   gl_FragColor=vec4(.88,.97,1.,alpha);
+  }`});
+ group.add(new T.Points(mistGeo,mistMat));return mat;
+}
+const skyVertex=`varying vec3 p;
+  void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+function atmosphere(field){
+ // A single transparent shell colours both the limb and thin drifting clouds.
+ // Altitude through the sight line avoids a hard blue circle just outside land.
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+  uniforms:{field:{value:field},density:{value:0},clock:{value:0}},
+  vertexShader:skyVertex,fragmentShader:weatherGLSL+`
+   varying vec3 p;uniform float density,clock;
+   void main(){
+    vec3 N=normalize(p),V=normalize(cameraPosition-p);
+    float b=length(cross(V,p))-168.;
+    float sun=dot(N,normalize(vec3(-.74,.71,.28)));
+    float lit=smoothstep(-.47,.71,sun);
+    float outer=exp(-.39*max(0.,b))*(1.-smoothstep(6.,10.,b));
+    float halo=outer*exp(.055*min(0.,b));
+    vec3 tint=mix(vec3(.114,.31,.67),vec3(.42,.803,1.),lit);
+    tint=mix(tint,vec3(1.,.774,.515),smoothstep(.64,.98,sun));
+    vec2 uv=vec2(atan(N.z,N.x),asin(clamp(N.y,-1.,1.)));
+    // Longitudinal bands drift at subtly different speeds.
+    vec2 fieldUV=uv*vec2(5.31,8.42)+vec2(-clock*.021,0.);
+    fieldUV.y+=.54*sin(uv.x*3.+.55*fieldUV.y)+.64*grain(fieldUV*.57);
+    float large=billow(fieldUV);
+    float cloud=large*.73+billow(fieldUV*4.26+vec2(large,clock*.017))*.27;
+    float cover=smoothstep(.586,.798,cloud)*(.59+.26*lit);
+    cover*=smoothstep(.58,.91,1.-abs(N.y)*.35);
+    cover*=smoothstep(.37,.67,length(N-vec3(0.,1.,0.)));
+    cover*=1.-smoothstep(3.,9.,b);
+    cover*=smoothstep(.0,.04,3.14159265-abs(uv.x));
+    float air=halo*(.48+.36*lit);
+    float alpha=air+(1.-air)*cover;
+    vec3 cloudColor=mix(vec3(.404,.517,.732),vec3(1.,.952,.902),lit);
+    cloudColor+=.11*smoothstep(.55,.73,cloud);
+    vec3 finalColor=mix(tint,cloudColor,cover/max(.0001,alpha));
+    gl_FragColor=vec4(finalColor,density*alpha);
+   }`});
+ const shell=new T.Mesh(new T.SphereGeometry(R+10,112,64),mat);
+ shell.renderOrder=-4;return shell;
+}
+function twilight(field){
+ const veil=new T.Mesh(new T.SphereGeometry(590,40,20),new T.ShaderMaterial({
+  side:T.BackSide,transparent:true,depthWrite:false,
+  uniforms:{field:{value:field},n:{value:vec(0,1,0)},a:{value:1},clock:{value:0}},
+  vertexShader:skyVertex,fragmentShader:weatherGLSL+`
+   varying vec3 p;uniform vec3 n;uniform float a,clock;
+   void main(){
+    vec3 dir=normalize(p);
+    float h=dot(dir,n);
+    float light=dot(dir,normalize(vec3(-.61,.14,-1.)));
+    float warm=smoothstep(.15,1.,light);
+    float dusk=1.-smoothstep(-.155,.148,h);
+    vec3 color=mix(vec3(.037,.115,.32),vec3(.362,.412,.702),
+                   1.-smoothstep(-.024,.29,h));
+    color=mix(color,mix(vec3(.897,.565,.526),vec3(1.,.724,.456),warm),dusk*dusk);
+    color+=vec3(.23,.107,.033)*warm*pow(max(0.,light),34.);
+    float alpha=.265+.675*dusk;
+    if(h<.22&&h>-.375){
+      vec2 ab=vec2(dir.x-dir.z*.63,dir.z+dir.y*.85)*5.8;
+      ab+=vec2(clock*.021,12.7*h);
+      float cloud=billow(ab);
+      float flecks=billow(3.75*ab+.659*cloud);
+      float level=(h+.077)+.088*(cloud-.5);
+      float edge=cloud*.88+flecks*.35-.51-abs(level)*2.24;
+      float cover=smoothstep(.021,.232,edge)*(1.-smoothstep(.086,.22,abs(h+.067)));
+      vec3 peach=mix(vec3(.63,.485,.64),vec3(1.,.795,.618),
+                     smoothstep(-.036,.057,level+.12*(flecks-.5))*.87+.13*warm);
+      color=mix(color,peach,cover*.84);
+      alpha+=cover*(1.-alpha)*.9;
+    }
+    gl_FragColor=vec4(color,alpha*a);
+   }`}));
+ veil.renderOrder=-5;return veil;
 }
 export function makeWorld(scene,obstacles){
- const land=geology(),water=ocean(),detail=new T.Group();scene.add(land,water,detail);
- details(detail,obstacles);const fall=falls(detail);
- const rim=new T.Mesh(new T.SphereGeometry(R+1.7,128,80),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{a:{value:0}},vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 p;uniform float a;void main(){float f=pow(1.-max(0.,dot(normalize(cameraPosition-p),normalize(p))),3.5);gl_FragColor=vec4(.28,.77,1.,a*f*.98);}`}));
- const veil=new T.Mesh(new T.SphereGeometry(590,40,20),new T.ShaderMaterial({side:T.BackSide,transparent:true,depthWrite:false,uniforms:{n:{value:vec(0,1,0)},a:{value:1}},vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 d;uniform vec3 n;uniform float a;
- void main(){vec3 dir=normalize(d);float h=dot(dir,n);
- vec3 color=mix(vec3(1.,.65,.44),vec3(.48,.48,.72),smoothstep(-.11,.16,h));color=mix(color,vec3(.075,.14,.36),smoothstep(.09,.46,h));
- float f=1.-smoothstep(-.18,.23,h);
- float wisps=.5+.24*sin(dir.x*18.+dir.z*25.+2.*sin(dir.z*13.))+ .23*sin(dir.x*41.+dir.z*29.+sin(h*32.));
- color=mix(color,vec3(1.,.68,.58),.38*wisps*exp(-pow(abs(h-.03-.032*wisps)*16.,2.)));
- gl_FragColor=vec4(color,a*(.19+.68*f));}`}));
- veil.renderOrder=-5;scene.add(rim,veil);
+ const field=weatherTexture();
+ const land=geology(),water=ocean(field),detail=new T.Group();scene.add(land,water,detail);
+ details(detail,obstacles);const fall=falls(detail,field);
+ const rim=atmosphere(field),veil=twilight(field);scene.add(rim,veil);
  return (t,cam,zoom,n)=>{
   water.material.uniforms.time.value=t;fall.uniforms.t.value=t;
   veil.position.copy(cam.position);veil.material.uniforms.n.value.copy(n);
   veil.material.uniforms.a.value=1-smooth(0,1.21,zoom);veil.visible=zoom<1.22;
-  rim.material.uniforms.a.value=smooth(1.12,1.9,zoom);rim.visible=zoom>1.12;
+  rim.material.uniforms.density.value=smooth(1.12,1.9,zoom);rim.visible=zoom>1.12;
+  veil.material.uniforms.clock.value=rim.material.uniforms.clock.value=t;
   detail.visible=zoom<2.52;
  }
 }
