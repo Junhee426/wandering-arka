@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080f22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Wandering World · 아르카 · 살아있는 행성 v0.2.2</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='%235fefd5'/%3E%3Ccircle cx='20' cy='20' r='12' fill='%23172535'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../design.css?v=02">
+<link rel="stylesheet" href="./signals.css?v=022">
+</head>
+<body data-mode="0">
+<canvas id="game" aria-label="아르카 3D 게임 화면"></canvas>
+<div id="ui">
+<div id="marks"></div>
+<section id="top">
+<div id="status" class="glass"></div>
+<button class="glass" id="mission"><i></i><span id="goal">호숫가 역으로 이동</span></button>
+<button id="radio" class="glass" aria-label="자율 로봇 20대와 빛의 언어 관찰실 열기"><span class="spectrum"><i></i><i></i><i></i></span>로봇 관찰 <small id="liveCount">20대</small><span class="arrow">›</span></button>
+</section>
+<div id="tools"><button class="glass circle" id="help" aria-label="조작법과 설정" data-icon="menu"></button><button id="map" aria-label="도시 지도 열기"><canvas width="208" height="208" id="atlas"></canvas><span id="cursor"></span></button></div>
+<div id="toast" class="glass" role="status"></div>
+<div id="joystick" aria-label="로봇 이동"><div id="knob"></div></div>
+<div id="drive">
+<button class="circle" id="scan" aria-label="신호 스캔" data-icon="scan"></button>
+<button class="circle" id="boost" aria-label="부스터" data-icon="boost"></button>
+</div>
+<div id="prompt"></div>
+<nav id="dock" aria-label="시점 선택" class="glass"></nav>
+</div>
+<div id="indicators"></div>
+<section id="lab" aria-label="로봇 관찰실" hidden>
+  <header><h2><span class="spectrum"><i></i><i></i><i></i></span>관찰실 <small>v0.2.2</small></h2><button id="signalHelp" aria-label="로봇 관찰 도움말">?</button><button id="pace" aria-label="관찰 배속 변경">1×</button><button id="labClose" aria-label="관찰 마치기" data-icon="close"></button></header>
+  <div id="instructions" hidden>
+    <p><strong>자율 로봇 20대</strong>마을과 이름을 고르면 그 로봇을 따라갑니다. 이름 밑의 막대는 남은 에너지입니다. 탐사 중 오르막과 이동 거리에 따라 에너지를 쓰고, 귀환 여유가 부족하면 충전소를 찾아갑니다.</p>
+    <p><strong>탐사와 기억</strong>마을마다 여덟 곳을 탐사합니다. 낯선 지점과 한동안 가지 않은 곳을 우선하되, 에너지가 많이 든 길과 붐비는 곳은 덜 선택합니다. 기록을 누르면 시간을 멈추고 방문 내역과 신호 해석을 볼 수 있습니다.</p>
+    <p><strong>로봇이 보내는 빛</strong>정찰 로봇이 금색 번호의 충전소를 발견하면 빛을 보냅니다. 받는 로봇은 세 곳 중 하나를 골라 달려갑니다.</p>
+    <p><strong>마을마다 다른 약속</strong>색의 의미는 처음에 정해져 있지 않습니다. ?는 아직 판단을 망설이는 신호입니다. 관찰을 켜면 관측 담당과 도착지 주변 8m 이내의 같은 마을 동료도 배웁니다. 각 마을의 백분율은 최근 12회 이내의 성공률입니다.</p>
+    <p><strong>07호의 도전</strong>직접 교신에서 받는 로봇의 해석을 보고 목표 번호에 맞는 빛을 보내세요. 세 번 성공하면 부스터 충전이 50% 빨라집니다.</p>
+    <button id="backToLab" class="primary">관찰 계속하기</button>
+  </div>
+  <div id="modes"><button id="fleetTab" aria-pressed="true">자율 로봇 <span>20</span></button><button id="signalTab" aria-pressed="false">빛의 언어</button></div>
+  <div class="switcher"><button id="lakeTab">호숫가</button><button id="pineTab">솔숲</button></div>
+  <div id="residents">
+    <div id="roster" aria-label="추적할 로봇 선택"></div>
+    <div class="subject"><b id="subject"></b><span id="state"></span><span class="fuel"><span data-icon="bolt"></span><b id="battery"></b></span></div>
+    <div id="intent"></div>
+    <button id="journal" aria-expanded="false"><span id="discovered"></span><span id="lessons"></span><span class="more">기록 ›</span></button>
+    <div id="recentNote"></div>
+  </div>
+  <div id="memory" hidden>
+    <button id="backFleet">‹ 돌아가기</button>
+    <strong id="memoryTitle"></strong><div id="known"></div>
+    <div id="personalLex"></div><ul id="diary"></ul>
+  </div>
+  <div id="signals" hidden>
+  <div class="feed">
+    <div class="exchange"><span id="report"></span><span id="phaseLabel"></span></div>
+    <div class="timeline"><i id="clock"></i></div>
+    <div class="stats"><span id="recent"></span><span id="growth"></span></div>
+  </div>
+  <div id="decoding"><div class="stats"><span id="who"></span><button id="handoff">세대 교체</button></div>
+    <div id="lexicon"></div>
+    <p id="explain"></p>
+  </div>
+  <div id="actions">
+    <button id="watch">관찰 학습</button><button id="link">마을 연결</button><button id="transmit">직접 교신</button>
+  </div>
+  <div id="decision" hidden><p id="question"></p><div id="choices"></div></div>
+  </div>
+</section>
+<dialog id="tips">
+<div class="head"><span>WANDERING WORLD</span><button data-icon="close" id="close" aria-label="닫기"></button></div>
+<h1>아르카 탐험 안내</h1>
+<a style="display:inline-flex;color:var(--mint);padding:6px 0;font-size:14px" href="../?v=0.3.0">첫 교역로 · 채취와 교환으로 이동 ›</a>
+<p>두 손가락을 모으면 우주까지 멀어지고, 벌리면 로봇에게 돌아와요. 아래 아이콘으로 시점을 선택할 수도 있어요.</p>
+<ul>
+<li><span data-icon="bot"></span><div><b>로봇</b>왼쪽 조이스틱으로 이동하고 화면을 밀어 둘러보세요. 오른쪽은 스캔과 가속입니다.</div></li>
+<li><span data-icon="people"></span><div><b>로봇 관찰 · 20대</b>이름을 누르면 탐사 경로와 배터리를, 기록을 누르면 개인 기억을 봅니다. 빛의 언어에서 교신에 참여하세요.</div></li>
+<li><span data-icon="city"></span><div><b>도시</b>빈 땅의 ＋ 표시를 눌러 시설을 지으세요.</div></li>
+<li><span data-icon="globe"></span><div><b>행성</b>행성을 돌려 신호를 찾고 조사를 시작하세요.</div></li>
+<li><span data-icon="orbit"></span><div><b>우주</b>탐사선을 보내 얼음 위성의 표본을 수집하세요.</div></li>
+</ul>
+<small>키보드 이동 WASD · 시점 1~4 · 가속 Shift · 스캔 Space</small>
+<div id="options"><button id="home">출발점 복귀</button><button id="sound">효과음 켜기</button><button id="resume">계속하기</button></div>
+</dialog>
+<div id="load"><div class="orb"></div><strong>WANDERING WORLD</strong><span id="loading">아르카에 착륙 중</span></div>
+<script type="module">
+import('./main.js?v=022').catch(e=>{ console.error(e); document.getElementById('loading').textContent='3D 화면을 열 수 없어요. Safari에서 새로고침해 주세요.'; });
+</script>
+</body></html>
