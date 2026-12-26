@@ -1,12 +1,13 @@
 // Autonomous residents. Reproducible 100 ms world steps are independent of rendering.
 import {ground} from './world.js?v=03';
 import {colours,names,groups,local,finish,broadcast,successor} from './v02/language.js?v=022';
-import {sites,pits,docks,nodes} from './valley.js?v=05';
-import {market,preference,extract,deliver,exchange,resetWorker} from './market.js?v=05';
-import {specialty,ores,partNames} from './economy.js';
+import {sites,pits,docks,nodes} from './valley.js';
+import {market,preference,extract,deliver,exchange,resetWorker} from './market.js?v=051';
+import {settlement,assigned,roles} from './settlements.js';
 import {plots,plans} from './growth.js';
+import {specialty,ores,partNames} from './economy.js';
 export {sites};
-export const activities={build:'현장 이동',install:'시공 중',seek:'광맥 이동',drill:'채취 중',deliver:'운반 중',explore:'탐사 중',rest:'지형 조사',return:'충전소 복귀',charging:'충전 중',courier:'신호 수신',signal:'신호 발신',watch:'동료 관찰',solar:'비상 충전'};
+export const activities={...roles,build:'현장 이동',install:'시공 중',seek:'광맥 이동',drill:'채취 중',deliver:'운반 중',explore:'탐사 중',rest:'지형 조사',return:'충전소 복귀',charging:'충전 중',courier:'신호 수신',signal:'신호 발신',watch:'동료 관찰',solar:'비상 충전'};
 export const lights=['민트','금빛','보라'];
 const range=(a,b)=>Math.hypot(a.x-b[0],a.z-b[1]);
 const bounded=(v,max)=>Number.isFinite(v)&&Math.abs(v)<=max;
@@ -75,7 +76,7 @@ export function colony(s,nav,legacyRaw){
        b.goal===q.guess&&Math.hypot(x-pad[0],z-pad[1])<.1;
    });
  // Route legacy residents around the newly built mines and workshops once.
- const migrating=valid&&life.version!==4;
+ const migrating=valid&&life.version!==4&&life.version!==5;
  if(migrating)for(const b of life.bots){
    Object.assign(b,workDefaults());
    const site=sites[local(b.id)];
@@ -97,8 +98,20 @@ export function colony(s,nav,legacyRaw){
      return body(id,start,k===4?31:62+(k*17+i*7)%38)
    })};
  }
- life.version=4;
+ // v0.4 already knows the workshop. Preserve cargo, elapsed jobs and memory
+ // while steering the next segment around the new construction plots.
+ if(nav.plots&&!rebuild&&!migrating&&life.version!==5){
+   for(const b of life.bots){
+     const site=sites[local(b.id)];
+     if(!nav.route(b.x,b.z,...site.pads[0]).length){
+       [b.x,b.z]=site.pads[0];remember(b,'새 건설 구역을 피해 기지에서 출발')
+     }
+     if(b.path.length)b.path=nav.route(b.x,b.z,...b.end)
+   }
+ }
+ life.version=nav.plots?5:4;
  const bots=life.bots;
+ const pioneers=nav.plots?settlement(s,nav,{navigate,remember,home}):null;
  const glow=[0,0];
  function random(){
    life.seed=(Math.imul(1664525,life.seed)+1013904223)>>>0;
@@ -148,9 +161,12 @@ export function colony(s,nav,legacyRaw){
    remember(b,b.reason+' 지원');return true
  }
  function decide(b){
+   if(pioneers?.dispatch(b))return;
    const town=local(b.id),w=e.workers[b.id],team=groups[town].map(id=>bots[id]);
    if(b.energy<35){home(b);return}
    if(volunteer(b,town,team))return;
+   // A crew that lacks a first-hand survey explores the two candidate areas.
+   if(pioneers&&pioneers.surveyor(b.id)){explore(b);return}
    if(!b.visits||b.streak>=2||life.elapsed>6||team.filter(onJob).length>=4||random()<.14){explore(b);return}
    const options=[];
    for(let k=0;k<2;k++){
@@ -211,13 +227,14 @@ export function colony(s,nav,legacyRaw){
  }
  function explore(b){
    const spots=nav.spots[local(b.id)],pads=sites[local(b.id)].pads;
+   const survey=pioneers?.surveyor(b.id);
    const choices=spots.map(({x,z,name},i)=>{
      const d=range(b,[x,z]),m=b.memory[i];
      const revisit=m?Math.min(8,(life.time-m.when)/12):12;
      const crowd=bots.filter(a=>a!==b&&a.state==='explore'&&a.goal===i&&local(a.id)===local(b.id)).length;
      const cost=m?m.cost:.9;
      const back=Math.min(...pads.map(p=>range({x,z},p)));
-     return {i,xy:[x,z],name,back,cost,score:revisit+random()*4-d*cost*.32-4*crowd-(d<2?45:0)}
+     return {i,xy:[x,z],name,back,cost,score:(survey&&nav.plots.some(p=>p.town===local(b.id)&&p.landmark===i)?48:0)+revisit+random()*4-d*cost*.32-4*crowd-(d<2?45:0)}
    }).sort((a,b)=>b.score-a.score);
    for(const a of choices){
      const route=nav.route(b.x,b.z,...a.xy);
@@ -249,7 +266,7 @@ export function colony(s,nav,legacyRaw){
    }
  }
  function chooseTeam(g){
-   const ready=g.map(id=>bots[id]).filter(b=>!onJob(b)&&b.state!=='build'&&b.state!=='install'&&b.energy>=46&&b.state!=='charging'&&b.state!=='return'&&b.state!=='solar');
+   const ready=g.map(id=>bots[id]).filter(b=>!onJob(b)&&!['build','install'].includes(b.state)&&!assigned(b)&&!pioneers?.waiting(b.id)&&b.energy>=46&&b.state!=='charging'&&b.state!=='return'&&b.state!=='solar');
    // Limit duty interruptions. Prefer nearby, less experienced receivers.
    const score=b=>s.robots[b.id].attempts*2+range(b,sites[local(b.id)].center)*.12+
      (b.lastDuty===s.round?4:0)+b.assignments*.4;
@@ -281,7 +298,8 @@ export function colony(s,nav,legacyRaw){
    }
    finish(s,teams,witnesses);
    const connected=s.linked&&s.towns.every(v=>v.last.cross&&v.last.ok);
-   exchange(e,connected);
+   exchange(e,connected,pioneers?.ties);
+   pioneers?.round();
    for(const {a,b} of e.swaps){
      remember(bots[a],'교환 · '+names[b]+' · 전극 → 외피');
      remember(bots[b],'교환 · '+names[a]+' · 외피 → 전극');
@@ -293,6 +311,7 @@ export function colony(s,nav,legacyRaw){
  function move(b){
    const i=local(b.id),was=b.state;
    b.timer+=.1;
+   if(b.energy<100&&b.fullyCharged)delete b.fullyCharged;
    if(was==='charging'){
      b.energy=Math.min(100,b.energy+(e.towns[i].level===3?1.65:1.25));
      if(b.energy>=100){b.charges++;remember(b,(b.goal+1)+'번 충전소 · 완충');decide(b)}
@@ -332,6 +351,7 @@ export function colony(s,nav,legacyRaw){
    }
    if(b.path.length)stepMotion(b);
    if(b.path.length)return;
+   if(assigned(b)){pioneers.arrive(b);return}
    if(was==='seek'){
      if(range(b,pits[b.mine][b.slot])>.1){releaseJob(b);return}
      b.state='drill';b.timer=0;
@@ -357,7 +377,7 @@ export function colony(s,nav,legacyRaw){
  function step(crewReady=true){
    life.time+=.1;life.elapsed+=.1;
    for(let i=0;i<2;i++)glow[i]=Math.max(0,glow[i]-.08);
-   bots.forEach(move);
+   bots.forEach(move);pioneers?.tick();
    if(crewReady&&life.elapsed>=4.8&&s.turns.every(q=>{
      const b=bots[q.receiver];
      return b.state==='courier'&&!b.path.length&&range(b,sites[local(b.id)].pads[q.guess])<.1
@@ -371,13 +391,13 @@ export function colony(s,nav,legacyRaw){
  }
  function turnover(town){
    const id=successor(s,town),b=bots[id];
-   resetWorker(e,id);
+   resetWorker(e,id);pioneers?.handoff(id);
    bots[id]=body(id,[b.x,b.z],100,life.time);life.elapsed=0;duty(id,'courier');
  }
  function display(){
    for(const b of bots){
-     b.work=b.state==='install'||b.state==='drill'||b.state==='charging'||b.state==='courier'&&!b.path.length;
-     b.cargo=false;b.exchange=0;
+     b.work=b.state==='install'||b.state==='construct'||b.state==='keeper'||b.state==='drill'||b.state==='charging'||b.state==='courier'&&!b.path.length;
+     b.cargo=b.state==='pioneer';b.exchange=0;
    }
    for(const q of s.turns){
      const rx=bots[q.receiver],tx=bots[q.speaker];
@@ -386,5 +406,5 @@ export function colony(s,nav,legacyRaw){
      if(!q.manual)tx.exchange=rx.exchange
    }
  }
- return {bots,glow,step,command,turnover,display}
+ return {bots,glow,pioneers,step,command,turnover,display}
 }

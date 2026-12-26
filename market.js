@@ -34,7 +34,7 @@ function valid(e){
  if(!w.every((b,i)=>b.partners[i]===0&&b.partners.every((n,j)=>n===w[j].partners[i])&&
     sum(b.partners,n=>n)<=b.trades))return false;
  if(!list(e.towns,2,(v,t)=>v&&nat(v.level)&&v.level<=costs.length&&nat(v.trades)&&v.trades>=e.linkedTrades&&
-    nat(v.cells)&&nat(v.bank)&&nat(v.spent)&&v.spent===sum(costs.slice(0,v.level),n=>n)&&
+    nat(v.cells)&&nat(v.bank)&&nat(v.spent)&&[undefined,6,14].includes(v.expansion)&&v.spent===sum(costs.slice(0,v.level),n=>n)+(v.expansion||0)&&
     nat(v.invested??0)&&v.cells===v.spent+v.bank+(v.invested??0)&&v.cells===sum(groups[t],i=>w[i].cells)&&
     2*v.trades-e.linkedTrades===sum(groups[t],i=>w[i].trades)))return false;
  if(!e.harvested.every((n,k)=>n===sum(w,b=>b.made[k])&&n===sum(w,b=>b.stock[k]+b.cells)))return false;
@@ -110,7 +110,7 @@ export function deliver(e,id,k,count){
    specialist:gained?id:-1,role:gained?role:-1});
  return made
 }
-function barter(e,linked){
+function barter(e,linked,ties){
  const w=e.workers,offers=[];
  // Each party must retain a part after the swap to complete its own cell.
  // Familiar partners break close ties but never outrank a larger local surplus.
@@ -120,7 +120,9 @@ function barter(e,linked){
      if(w[b].stock[1]<2)continue;
      const foreign=local(a)!==local(b);
      if(foreign&&!linked)continue;
-     const score=w[a].stock[0]+w[b].stock[1]-(foreign?1.25:0)+Math.min(.9,w[a].partners[b]*.15);
+     const familiarity=ties?.salience(a,b)??0,mutual=ties?Math.min(familiarity,ties.salience(b,a)):0;
+     const bonus=ties ? .35*Math.min(1,w[a].partners[b]/5)+.6*mutual:Math.min(.9,w[a].partners[b]*.15);
+     const score=w[a].stock[0]+w[b].stock[1]-(foreign?1.25:0)+bonus;
      offers.push({a,b,score})
    }
  }
@@ -143,9 +145,9 @@ function barter(e,linked){
    record(e,t,{round:e.round,robot,resource:robot===a?0:1,count:0,made:made[t],swaps})
  }
 }
-export function exchange(e,linked=false){
+export function exchange(e,linked=false,ties){
  e.round++;e.swaps=[];
- if(e.trade)barter(e,linked);
+ if(e.trade)barter(e,linked,ties);
  for(let k=0;k<4;k++)e.nodes[k]=Math.min(capacity,e.nodes[k]+1+Number(random(e)<.5));
  return e.swaps
 }

@@ -3,7 +3,7 @@ import {makeWorld,vec,Y,ground,pos,up,proj,PI,R,clamp,smooth,mix} from './world.
 import {makeCity} from './city.js';
 import {makeSpace} from './space.js';
 import {player,relay} from './gameplay.js?v=02';
-import {society} from './living.js?v=05';
+import {society} from './living.js?v=051';
 import {plots} from './growth.js';
 import {controls} from './controls.js';
 import {$,tone,toast,button,mark,icon,mapDraw,mapPlayer} from './hud.js';
@@ -324,3 +324,4 @@ function loop(now){
  if(frames===71&&cost>2.1&&scale>1){scale=Math.max(1,scale*.7);renderer.setPixelRatio(scale)}
 }
 mapDraw();renderer.setAnimationLoop(loop);
+if(new URLSearchParams(location.search).get('view')==='community')culture.community();
